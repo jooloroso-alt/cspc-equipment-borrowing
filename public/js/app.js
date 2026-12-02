@@ -9,6 +9,7 @@ document.querySelectorAll('[data-autosubmit]').forEach((el) =>
 document.querySelectorAll('form[data-confirm]').forEach((form) =>
   form.addEventListener('submit', (e) => { if (!confirm(form.dataset.confirm)) e.preventDefault(); }));
 
+
 // 3. Kebab (⋮) menus: open one, close the others
 const closeMenus = () => document.querySelectorAll('.menu-list').forEach((m) => {
   m.hidden = true;
@@ -80,3 +81,20 @@ if (assetSelect && qtyInput) {
   assetSelect.addEventListener('change', sync);
   sync();
 }
+
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-password-toggle]').forEach(toggle => {
+        toggle.addEventListener('click', () => {
+            const passwordId = toggle.dataset.passwordToggle;
+            const password = document.getElementById(passwordId);
+
+            if (!password) return;
+
+            const isHidden = password.type === 'password';
+
+            password.type = isHidden ? 'text' : 'password';
+            toggle.textContent = isHidden ? 'Hide' : 'Show';
+        });
+    });
+});

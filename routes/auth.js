@@ -33,11 +33,11 @@ const newToken = () => { const token = crypto.randomBytes(32).toString('hex'); r
 const NAME_RE = /^\p{L}[\p{L} .'-]{0,59}$/u;        // letters, spaces, dot, apostrophe, hyphen
 const clean = (v) => String(v || '').trim().replace(/\s+/g, ' ');
 
-router.get('/', (req, res) => res.redirect(req.session.user ? '/reservations' : '/login'));
+router.get('/', (req, res) => res.redirect(req.session.user ? '/dashboard' : '/login'));
 
 // ----- LOGIN -----
 router.get('/login', (req, res) => {
-  if (req.session.user) return res.redirect('/reservations');
+  if (req.session.user) return res.redirect('/dashboard');
   res.render('login', { title: 'Log in' });
 });
 
@@ -70,7 +70,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
   req.session.save((err) => {
     if (err) return next(err);
-    res.redirect('/reservations');
+    res.redirect('/dashboard');
   });
 });
   } catch (e) {
@@ -79,7 +79,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 });
 // ----- REGISTER (students -> role "user") -----
 router.get('/register', (req, res) => {
-  if (req.session.user) return res.redirect('/reservations');
+  if (req.session.user) return res.redirect('/dashboard');
   res.render('register', { title: 'Create account' });
 });
 

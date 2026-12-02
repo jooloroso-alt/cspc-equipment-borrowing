@@ -6,6 +6,7 @@
 const nodemailer = require('nodemailer');
 require('dotenv').config();
 const { fmtDateTime } = require('./helpers');
+const { db } = require('./db');
 
 const useApi = Boolean(process.env.RESEND_API_KEY);
 
@@ -68,6 +69,39 @@ const NOTICE = {
                next: 'You can send a new request if you still need the equipment.' }
 };
 
+
+
+// ---- Notify administrators when a student submits a new request ----
+async function sendAdminNewReservationNotice(d) {
+  if (!d) return;
+  const [admins] = await db.query(
+    "SELECT email FROM users WHERE role = 'admin' AND email_verified = 1"
+  );
+  if (!admins.length) return;
+
+  const base = (process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
+  const text = [
+    'A new equipment borrowing request has been submitted.',
+    '',
+    `Student:   ${d.full_name}`,
+    `Equipment: ${d.asset_name} (${d.asset_tag})`,
+    `Quantity:  ${d.qty}`,
+    `College:   ${d.college || 'Not specified'}`,
+    `From:      ${fmtDateTime(d.start_date)}`,
+    `Until:     ${fmtDateTime(d.due_date)}`,
+    '',
+    `Review this request: ${base}/reservations`,
+    '',
+    'CSPC Equipment Borrowing'
+  ].join('\n');
+
+  await Promise.all(admins.map((admin) => deliver({
+    to: admin.email,
+    subject: `New equipment request: ${d.asset_name}`,
+    text
+  })));
+}
+
 // d = the row from reservationModel.findDetails();  kind = 'approved' | 'declined' | 'cancelled'
 async function sendReservationNotice(d, kind) {
   const n = NOTICE[kind];
@@ -86,4 +120,4 @@ async function sendReservationNotice(d, kind) {
   await deliver({ to: d.email, subject: `Your request was ${n.word}: ${d.asset_name}`, text: lines.join('\n') });
 }
 
-module.exports = { sendVerificationEmail, sendReservationNotice };
+module.exports = { sendVerificationEmail, sendReservationNotice, sendAdminNewReservationNotice };

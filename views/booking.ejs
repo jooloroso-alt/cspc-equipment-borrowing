@@ -1,75 +1,180 @@
+
 <%- include('partials/header') %>
-<div class="booking-grid">
 
-  <%# ---------- LEFT: calendar (only your college's equipment) ---------- %>
-  <section class="card" aria-label="Booking calendar">
-    <div class="cal-toolbar">
-      <div class="cal-nav">
-        <a class="btn btn-small btn-outline" href="/booking?view=<%= cal.view %>&date=<%= cal.todayYmd %>">Today</a>
-        <a class="icon-btn" href="/booking?view=<%= cal.view %>&date=<%= cal.prevYmd %>" aria-label="Previous">‹</a>
-        <a class="icon-btn" href="/booking?view=<%= cal.view %>&date=<%= cal.nextYmd %>" aria-label="Next">›</a>
-      </div>
-      <h2 class="cal-title"><%= cal.title %></h2>
-      <div class="seg">
-        <a class="<%= cal.view === 'month' ? 'on' : '' %>" href="/booking?view=month&date=<%= cal.anchorYmd %>">Month</a>
-        <a class="<%= cal.view === 'week'  ? 'on' : '' %>" href="/booking?view=week&date=<%= cal.anchorYmd %>">Week</a>
-      </div>
+<div class="modern-page">
+
+  <div class="modern-page-heading booking-heading">
+    <div>
+      <span class="eyebrow">STUDENT PORTAL</span>
+      <h2>Equipment Booking</h2>
+      <p>Check the schedule and submit a request for your college equipment.</p>
     </div>
+    <div class="booking-college-label">
+      <strong><%= user.college %></strong>
+    </div>
+  </div>
 
-    <div class="cal-grid">
-      <% ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d => { %><div class="cal-dow"><%= d %></div><% }) %>
-      <% cal.days.forEach(day => { %>
-        <div class="cal-day <%= day.inMonth ? '' : 'muted' %> <%= day.isToday ? 'today' : '' %> <%= cal.view === 'week' ? 'tall' : '' %>"
-             data-date="<%= day.ymd %>" tabindex="0" title="Click to book this day">
-          <span class="cal-num"><%= day.num %></span>
-          <% day.events.slice(0, cal.view === 'week' ? 12 : 3).forEach(ev => { %>
-            <div class="cal-event ev-<%= ev.status %> <%= ev.mine ? 'mine' : '' %>"><%= ev.label %></div>
-          <% }) %>
-          <% if (cal.view === 'month' && day.events.length > 3) { %>
-            <div class="cal-more">+<%= day.events.length - 3 %> more</div>
-          <% } %>
+  <div class="modern-booking-grid">
+
+    <!-- CALENDAR -->
+    <section class="modern-booking-card modern-calendar-card" aria-label="Booking calendar">
+
+      <div class="modern-card-heading">
+        <div>
+          <span class="eyebrow">SCHEDULE</span>
+          <h3>Booking Calendar</h3>
+          <p>Choose a date to start your booking.</p>
         </div>
-      <% }) %>
-    </div>
-  </section>
+      </div>
 
-  <%# ---------- RIGHT: booking form ---------- %>
-  <section class="card">
-    <h2 class="card-title">Booking Form</h2>
-    <form method="post" action="/booking" id="booking-form">
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="cal-toolbar modern-cal-toolbar">
+        <div class="cal-nav">
+          <a class="btn btn-small btn-outline"
+             href="/booking?view=<%= cal.view %>&date=<%= cal.todayYmd %>">Today</a>
 
-      <label for="user_name">User</label>
-      <input id="user_name" value="<%= user.name %> (<%= user.college %>)" disabled>
+          <a class="icon-btn"
+             href="/booking?view=<%= cal.view %>&date=<%= cal.prevYmd %>"
+             aria-label="Previous">‹</a>
 
-      <label for="asset_id">Asset (<%= user.college %> equipment)</label>
-      <select id="asset_id" name="asset_id" required>
-        <option value="">Select an asset…</option>
-        <% assets.forEach(a => { %>
-            <option value="<%= a.id %>" data-qty="<%= a.quantity - a.maintenance_qty %>" <%= a.id === selectedAsset ? 'selected' : '' %>><%= a.name %> - <%= a.asset_tag %> (<%= a.quantity - a.maintenance_qty %> can be booked)</option>
+          <a class="icon-btn"
+             href="/booking?view=<%= cal.view %>&date=<%= cal.nextYmd %>"
+             aria-label="Next">›</a>
+        </div>
+
+        <h2 class="cal-title"><%= cal.title %></h2>
+
+        <div class="seg modern-calendar-segment">
+          <a class="<%= cal.view === 'month' ? 'on' : '' %>"
+             href="/booking?view=month&date=<%= cal.anchorYmd %>">Month</a>
+
+          <a class="<%= cal.view === 'week' ? 'on' : '' %>"
+             href="/booking?view=week&date=<%= cal.anchorYmd %>">Week</a>
+        </div>
+      </div>
+
+      <div class="cal-grid modern-cal-grid">
+        <% ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d => { %>
+          <div class="cal-dow"><%= d %></div>
         <% }) %>
-      </select>
 
-      <label for="qty">Quantity</label>
-      <input id="qty" name="qty" type="number" min="1" max="999" value="1" required>
-      <p class="muted small" id="qty-hint">How many units do you need?</p>
+        <% cal.days.forEach(day => { %>
+          <div class="cal-day <%= day.inMonth ? '' : 'muted' %> <%= day.isToday ? 'today' : '' %> <%= cal.view === 'week' ? 'tall' : '' %>"
+               data-date="<%= day.ymd %>" tabindex="0"
+               title="Click to book this day">
 
-      <label for="start">Start</label>
-      <input id="start" name="start" type="datetime-local" value="<%= defaults.start %>" required>
+            <span class="cal-num"><%= day.num %></span>
 
-      <label for="due">Return by</label>
-      <input id="due" name="due" type="datetime-local" value="<%= defaults.due %>">
+            <% day.events.slice(0, cal.view === 'week' ? 12 : 3).forEach(ev => { %>
+              <div class="cal-event ev-<%= ev.status %> <%= ev.mine ? 'mine' : '' %>">
+                <%= ev.label %>
+              </div>
+            <% }) %>
 
-      <label class="check"><input type="checkbox" name="indefinite" id="indefinite"> Indefinite return</label>
+            <% if (cal.view === 'month' && day.events.length > 3) { %>
+              <div class="cal-more">+<%= day.events.length - 3 %> more</div>
+            <% } %>
+          </div>
+        <% }) %>
+      </div>
 
-      <label for="notes">Notes</label>
-      <textarea id="notes" name="notes" rows="3" maxlength="255" placeholder="Enter your notes…"></textarea>
+      <div class="modern-calendar-note">
+        <span class="calendar-dot"></span>
+        <span>Calendar events show equipment booking schedules.</span>
+      </div>
+    </section>
 
-      <label class="check"><input type="checkbox" name="auto_checkout"> Auto check in/out</label>
+    <!-- BOOKING FORM -->
+    <section class="modern-booking-card modern-booking-form-card">
 
-      <button class="btn btn-primary">Submit</button>
-      <p class="muted small">Your request will wait for admin approval.</p>
-    </form>
-  </section>
+      <div class="modern-card-heading">
+        <div>
+          <span class="eyebrow">NEW REQUEST</span>
+          <h3>Booking Form</h3>
+          <p>Complete the details below to request equipment.</p>
+        </div>
+        <span class="booking-form-icon">▣</span>
+      </div>
+
+      <form method="post" action="/booking" id="booking-form" class="modern-booking-form">
+
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="booking-field">
+          <label for="user_name">Borrower's Name</label>
+          <input id="user_name"
+                 value="<%= user.name %> (<%= user.college %>)"
+                 disabled>
+        </div>
+
+        <div class="booking-field">
+          <label for="asset_id">Select Equipment</label>
+          <select id="asset_id" name="asset_id" required>
+            <option value="">Select an asset…</option>
+            <% assets.forEach(a => { %>
+              <option value="<%= a.id %>"
+                      data-qty="<%= a.quantity - a.maintenance_qty %>"
+                      <%= a.id === selectedAsset ? 'selected' : '' %>>
+                <%= a.name %> - <%= a.asset_tag %>
+                (<%= a.quantity - a.maintenance_qty %> can be booked)
+              </option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div class="booking-field">
+          <label for="qty">Quantity</label>
+          <input id="qty" name="qty" type="number"
+                 min="1" max="999" value="1" required>
+          <p class="muted small" id="qty-hint">How many units do you need?</p>
+        </div>
+
+        <div class="booking-date-fields">
+          <div class="booking-field">
+            <label for="start">Start Date and Time</label>
+            <input id="start" name="start" type="datetime-local"
+                   value="<%= defaults.start %>" required>
+          </div>
+
+          <div class="booking-field">
+            <label for="due">Return Date and Time</label>
+            <input id="due" name="due" type="datetime-local"
+                   value="<%= defaults.due %>">
+          </div>
+        </div>
+
+        <div class="modern-checkbox-group">
+          <label class="check">
+            <input type="checkbox" name="indefinite" id="indefinite">
+            <span>Indefinite return</span>
+          </label>
+        </div>
+
+        <div class="booking-field">
+          <label for="notes">Additional Notes</label>
+          <textarea id="notes" name="notes" rows="3"
+                    maxlength="255"
+                    placeholder="Enter your purpose or additional details…"></textarea>
+        </div>
+
+        <div class="modern-checkbox-group">
+          <label class="check">
+            <input type="checkbox" name="auto_checkout">
+            <span>Auto check in/out</span>
+          </label>
+        </div>
+
+        <button class="btn btn-primary modern-submit-booking">
+          Submit Booking Request
+        </button>
+
+        <p class="modern-booking-disclaimer">
+          Your request will be submitted for administrator approval.
+        </p>
+
+      </form>
+    </section>
+
+  </div>
 </div>
+
 <%- include('partials/footer') %>

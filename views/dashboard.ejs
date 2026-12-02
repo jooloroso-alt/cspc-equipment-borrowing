@@ -1,0 +1,61 @@
+<%- include('partials/header', { title: 'Dashboard' }) %>
+
+<section class="dashboard-welcome">
+  <div>
+    <p>CSPC EQUIPMENT BORROWING SYSTEM</p>
+    <h2>Welcome, <%= user.name %>!</h2>
+    <span>
+      <%= user.role === 'admin'
+        ? 'Here is your equipment management overview.'
+        : 'Here is your borrowing activity overview.' %>
+    </span>
+  </div>
+  <span class="dashboard-role"><%= user.role === 'admin' ? 'ADMINISTRATOR' : 'STUDENT' %></span>
+</section>
+
+<div class="dashboard-grid">
+  <article class="dashboard-card">
+    <span>Total Equipment Types</span>
+    <h2><%= assets.total_assets %></h2>
+    <small>Registered equipment records</small>
+  </article>
+  <article class="dashboard-card">
+    <span>Total Equipment Units</span>
+    <h2><%= assets.total_units %></h2>
+    <small>Across all colleges</small>
+  </article>
+  <article class="dashboard-card">
+    <span><%= user.role === 'admin' ? 'Total Reservations' : 'My Reservations' %></span>
+    <h2><%= reservationStats.total %></h2>
+    <small>All reservation statuses</small>
+  </article>
+  <article class="dashboard-card">
+    <span>Pending Requests</span>
+    <h2><%= reservationStats.pending %></h2>
+    <small>Waiting for approval</small>
+  </article>
+  <article class="dashboard-card">
+    <span><%= user.role === 'admin' ? 'Units Currently Borrowed' : 'My Borrowed Reservations' %></span>
+    <h2><%= user.role === 'admin' ? reservationStats.borrowed_units : reservationStats.checked_out %></h2>
+    <small>Currently checked out</small>
+  </article>
+  <article class="dashboard-card">
+    <span>Overdue Reservations</span>
+    <h2><%= reservationStats.overdue %></h2>
+    <small>Past their due date</small>
+  </article>
+</div>
+
+<div class="dashboard-actions">
+  <% if (user.role === 'admin') { %>
+    <a href="/reservations" class="btn btn-primary">Manage Reservations</a>
+    <a href="/reservations?status=overdue" class="btn btn-secondary">View Overdue</a>
+    <a href="/assets" class="btn btn-secondary">Manage Equipment</a>
+  <% } else { %>
+    <a href="/equipment" class="btn btn-primary">Browse Equipment</a>
+    <a href="/booking" class="btn btn-secondary">Book Equipment</a>
+    <a href="/reservations" class="btn btn-secondary">My Reservations</a>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>

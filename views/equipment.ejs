@@ -1,46 +1,150 @@
+
 <%- include('partials/header') %>
 
-<section class="college-banner college-<%= college.code %>">
-  <h2><%= college.code %></h2>
-  <p><%= college.name %></p>
+<section class="student-dashboard">
+
+  <!-- Welcome / College Header -->
+  <div class="dashboard-hero college-banner college-<%= college.code %>">
+    <div>
+      <span class="dashboard-eyebrow">STUDENT EQUIPMENT PORTAL</span>
+      <h1>Welcome to <%= college.code %></h1>
+      <p><%= college.name %></p>
+      <span class="hero-description">
+        Find and request the equipment you need for your academic activities.
+      </span>
+    </div>
+
+    <div class="hero-mark" aria-hidden="true">CSPC</div>
+  </div>
+
+  <!-- Equipment Section -->
+  <div class="dashboard-section-heading">
+    <div>
+      <span class="section-eyebrow">YOUR COLLEGE INVENTORY</span>
+      <h2>Equipment Catalog</h2>
+      <p class="muted">Browse available equipment and submit a borrowing request.</p>
+    </div>
+
+    <div class="equipment-count">
+      <strong><%= items.length %></strong>
+      <span>Equipment types</span>
+    </div>
+  </div>
+
+  <form class="equipment-filter-bar" method="get" action="/equipment" role="search">
+    <div class="equipment-filter-search">
+      <label for="equipment-search">Search equipment</label>
+      <input id="equipment-search" type="search" name="q"
+             value="<%= filters.q %>" maxlength="60"
+             placeholder="Search by name, asset tag, or category">
+    </div>
+    <div class="equipment-filter-category">
+      <label for="equipment-category">Category</label>
+      <select id="equipment-category" name="category">
+        <option value="">All categories</option>
+        <% categories.forEach(category => { %>
+          <option value="<%= category %>" <%= filters.category === category ? 'selected' : '' %>>
+            <%= category %>
+          </option>
+        <% }) %>
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Apply Filters</button>
+    <% if (filters.q || filters.category) { %>
+      <a class="btn btn-secondary" href="/equipment">Clear</a>
+    <% } %>
+  </form>
+
+  <% if (!items.length) { %>
+
+    <div class="dashboard-empty">
+      <div class="empty-icon">📦</div>
+      <h3>No equipment available yet</h3>
+      <p class="muted">No equipment matches your search. Try another keyword or clear your filters.</p>
+    </div>
+
+  <% } else { %>
+
+    <div class="modern-equip-grid">
+      <% items.forEach(a => { %>
+        <article class="modern-equip-card">
+
+          <div class="modern-equip-image">
+            <img
+              src="<%= a.image ? '/uploads/equipment/' + a.image : '/images/equipment-placeholder.svg' %>"
+              alt="<%= a.image ? 'Photo of ' + a.name : 'Equipment placeholder' %>"
+              loading="lazy"
+              width="320"
+              height="240"
+            >
+
+            <span class="equipment-category"><%= a.category %></span>
+          </div>
+
+          <div class="modern-equip-body">
+
+            <div class="equipment-heading">
+              <div>
+                <h3><%= a.name %></h3>
+                <p class="muted small"><%= a.asset_tag %></p>
+              </div>
+            </div>
+
+            <div class="equipment-stock-grid">
+              <div class="equipment-stock-item">
+                <strong><%= a.quantity %></strong>
+                <span>Total</span>
+              </div>
+
+              <div class="equipment-stock-item">
+                <strong><%= a.borrowed %></strong>
+                <span>Borrowed</span>
+              </div>
+
+              <div class="equipment-stock-item <%= a.maintenance_qty > 0 ? 'stock-warning' : '' %>">
+                <strong><%= a.maintenance_qty %></strong>
+                <span>Maintenance</span>
+              </div>
+
+              <div class="equipment-stock-item <%= a.available > 0 ? 'stock-available' : 'stock-unavailable' %>">
+                <strong><%= a.available %></strong>
+                <span>Available</span>
+              </div>
+            </div>
+
+            <% if (a.maintenance_qty > 0) { %>
+              <p class="equipment-maintenance-note">
+                <%= a.maintenance_qty %> unit<%= a.maintenance_qty === 1 ? ' is' : 's are' %>
+                under maintenance.
+              </p>
+            <% } %>
+
+            <div class="modern-equip-footer">
+              <% if (a.usable === 0) { %>
+                <span class="pill pill-cancelled">Under maintenance</span>
+              <% } else { %>
+
+                <% if (a.available === 0) { %>
+                  <span class="pill pill-declined">All borrowed</span>
+                <% } else { %>
+                  <span class="pill pill-approved">Available</span>
+                <% } %>
+
+                <a class="btn btn-primary btn-small"
+                   href="/booking?asset=<%= a.id %>">
+                  Book Equipment →
+                </a>
+
+              <% } %>
+            </div>
+
+          </div>
+        </article>
+      <% }) %>
+    </div>
+
+  <% } %>
+
 </section>
-
-<p class="muted intro">Common equipment of your college. Pick an item and press <strong>Book</strong> to request it.</p>
-
-<% if (!items.length) { %><p class="muted">No equipment is listed for your college yet.</p><% } %>
-
-<div class="equip-grid">
-  <% items.forEach(a => { %>
-    <article class="equip-card">
-      <img class="equip-img"
-           src="<%= a.image ? '/uploads/equipment/' + a.image : '/images/equipment-placeholder.svg' %>"
-           alt="<%= a.image ? 'Photo of ' + a.name : '' %>" loading="lazy" width="320" height="240">
-      <div class="equip-body">
-        <h3><%= a.name %></h3>
-        <p class="muted small"><%= a.asset_tag %> · <%= a.category %></p>
-
-        <div class="stock" aria-label="Stock">
-          <div><span class="stock-num"><%= a.quantity %></span><span class="stock-label">Total</span></div>
-          <div class="<%= a.maintenance_qty > 0 ? 'stock-maint' : '' %>"><span class="stock-num"><%= a.maintenance_qty %></span><span class="stock-label">Maintenance</span></div>
-          <div><span class="stock-num"><%= a.borrowed %></span><span class="stock-label">Borrowed</span></div>
-          <div class="<%= a.available === 0 ? 'stock-zero' : 'stock-ok' %>"><span class="stock-num"><%= a.available %></span><span class="stock-label">Available</span></div>
-        </div>
-        <% if (a.maintenance_qty > 0) { %>
-          <p class="maint-note small"><%= a.maintenance_qty %> unit<%= a.maintenance_qty === 1 ? ' is' : 's are' %> under maintenance<%= a.usable > 0 ? ' - the rest can still be booked.' : '.' %></p>
-        <% } %>
-
-        <div class="equip-foot">
-          <% if (a.usable === 0) { %>
-            <span class="pill pill-cancelled">Under maintenance</span>
-          <% } else { %>
-            <% if (a.available === 0) { %><span class="pill pill-declined">All borrowed</span>
-            <% } else { %><span class="pill pill-approved">Available</span><% } %>
-            <a class="btn btn-small btn-outline" href="/booking?asset=<%= a.id %>">Book</a>
-          <% } %>
-        </div>
-      </div>
-    </article>
-  <% }) %>
-</div>
 
 <%- include('partials/footer') %>

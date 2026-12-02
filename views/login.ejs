@@ -1,17 +1,138 @@
+
 <%- include('partials/header') %>
-<section class="auth-card">
-  <img class="auth-logo" src="/images/cspc-logo.png" alt="CSPC logo" width="96" height="96" data-fallback>
-  <h1>CSPC Equipment Borrowing</h1>
-  <p class="muted">Camarines Sur Polytechnic Colleges. Log in to borrow or manage equipment.</p>
-  <form method="post" action="/login">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" maxlength="160" required autofocus autocomplete="username">
+
+<section class="auth-page">
+  <div class="auth-container">
+
+    <!-- LEFT SIDE: WELCOME SECTION -->
+    <div class="auth-welcome">
+      <div class="welcome-brand">
+        <img
+          src="/images/cspc-logo.png"
+          alt="CSPC Logo"
+          class="welcome-logo"
+          data-fallback
+        >
+        <div>
+          <h2>CSPC</h2>
+          <span>Equipment Borrowing System</span>
+        </div>
+      </div>
+
+      <div class="welcome-content">
+        <span class="welcome-tag">WELCOME TO CSPC</span>
+
+        <h1>Borrow Smarter.<br>Learn Better.</h1>
+
+        <p>
+          Welcome to the CSPC Equipment Borrowing System.
+          Your convenient way to access and request campus
+          equipment for your academic activities.
+        </p>
+
+        <div class="welcome-features">
+          <div class="welcome-feature">
+            <span class="feature-icon">01</span>
+            <div>
+              <h3>Explore Equipment</h3>
+              <p>Find the equipment you need for your activities.</p>
+            </div>
+          </div>
+
+          <div class="welcome-feature">
+            <span class="feature-icon">02</span>
+            <div>
+              <h3>Easy Borrowing</h3>
+              <p>Submit and manage your borrowing requests.</p>
+            </div>
+          </div>
+
+          <div class="welcome-feature">
+            <span class="feature-icon">03</span>
+            <div>
+              <h3>Track Requests</h3>
+              <p>Keep track of your equipment reservations.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="welcome-footer">
+        Camarines Sur Polytechnic Colleges
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE: LOGIN FORM -->
+    <div class="auth-form-panel">
+      <div class="auth-form-content">
+
+        <div class="login-heading">
+          <span class="login-label">ACCOUNT ACCESS</span>
+          <h2>Welcome Back!</h2>
+          <p>Please enter your account details to continue.</p>
+        </div>
+
+        <form method="post" action="/login">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+          <div class="form-group">
+            <label for="email">Email Address</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              maxlength="160"
+              placeholder="Enter your email"
+              required
+              autofocus
+              autocomplete="username"
+            >
+          </div>
+
+          <div class="form-group">
     <label for="password">Password</label>
-    <input id="password" name="password" type="password" maxlength="72" required autocomplete="current-password">
-    <button class="btn btn-primary btn-block">Log in</button>
-  </form>
-  <p class="muted center">No account yet? <a href="/register">Create one</a></p>
-  <p class="muted center small"><a href="/resend-verification">Resend verification email</a></p>
+
+    <div class="password-wrapper">
+        <input
+            id="password"
+            name="password"
+            type="password"
+            maxlength="72"
+            placeholder="Enter your password"
+            required
+            autocomplete="current-password"
+        >
+
+        <button
+    type="button"
+    class="toggle-password"
+    data-password-toggle="password"
+>
+    Show
+</button>
+    </div>
+</div>
+
+          <button type="submit" class="btn btn-primary btn-block login-button">
+            Log In to Your Account
+          </button>
+        </form>
+
+        <div class="login-links">
+          <p>
+            Don't have an account?
+            <a href="/register">Create one</a>
+          </p>
+
+          <a href="/resend-verification" class="verification-link">
+            Resend verification email
+          </a>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
 </section>
+
 <%- include('partials/footer') %>

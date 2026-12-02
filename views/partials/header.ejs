@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,54 +7,141 @@
   <title><%= title %> · CSPC Equipment Borrowing</title>
   <link rel="icon" href="/images/cspc-logo.png">
   <link rel="stylesheet" href="/css/style.css">
-  <script src="/js/theme.js"></script>
 </head>
 <body>
+
 <a class="skip" href="#main">Skip to content</a>
 
 <% if (user) { %>
-<header class="topbar">
-  <a class="brand" href="<%= user.role === 'admin' ? '/reservations' : '/equipment' %>">
-    <img class="brand-logo" src="/images/cspc-logo.png" alt="CSPC logo" width="40" height="40" data-fallback>
-    <span class="brand-text">CSPC <span>Equipment Borrowing</span></span>
-  </a>
-  <h1 class="page-title"><%= title %></h1>
-  <nav class="topbar-nav" aria-label="Main">
-    <% if (user.role !== 'admin') { %>
-      <a href="/equipment"  class="<%= currentPath.startsWith('/equipment') ? 'active' : '' %>">Equipment</a>
-    <% } %>
-    <a href="/reservations" class="<%= currentPath.startsWith('/reservations') ? 'active' : '' %>">Reservations</a>
-    <% if (user.role !== 'admin') { %>
-      <a href="/booking"    class="<%= currentPath.startsWith('/booking') ? 'active' : '' %>">Booking</a>
-    <% } else { %>
-      <a href="/assets"     class="<%= currentPath.startsWith('/assets') ? 'active' : '' %>">Assets</a>
-    <% } %>
-  </nav>
-  <div class="topbar-right">
-    <% if (user.role === 'admin') { %>
-      <a class="bell" href="/reservations?status=in_approval" aria-label="<%= pendingCount %> reservations waiting for approval">
-        🔔<% if (pendingCount > 0) { %><span class="badge"><%= pendingCount %></span><% } %>
+
+<div class="app-layout">
+
+  <!-- SIDEBAR -->
+  <aside class="app-sidebar">
+
+    <a class="sidebar-brand"
+       href="/dashboard">
+      <img src="/images/cspc-logo.png" alt="CSPC Logo">
+      <span>
+        <strong>CSPC</strong>
+        <small>Equipment Borrowing</small>
+      </span>
+    </a>
+
+    <div class="sidebar-divider"></div>
+
+    <div class="sidebar-section-label">MAIN MENU</div>
+
+    <nav class="sidebar-nav" aria-label="Main navigation">
+
+      <a href="/dashboard"
+         class="<%= currentPath.startsWith('/dashboard') ? 'active' : '' %>">
+        <span class="sidebar-icon">⌂</span>
+        <span>Dashboard</span>
       </a>
-    <% } %>
-    <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode">
-      <span class="tt-dark">🌙 Dark</span><span class="tt-light">☀️ Light</span>
-    </button>
-    <span class="user-chip"><%= user.name %> <small><%= user.role === 'admin' ? 'admin' : user.college %></small></span>
-    <form method="post" action="/logout">
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <button class="btn btn-small btn-ghost">Log out</button>
-    </form>
-  </div>
-</header>
+
+      <% if (user.role !== 'admin') { %>
+        <a href="/equipment"
+           class="<%= currentPath.startsWith('/equipment') ? 'active' : '' %>">
+          <span class="sidebar-icon">▦</span>
+          <span>Equipment</span>
+        </a>
+      <% } %>
+
+      <a href="/reservations"
+         class="<%= currentPath.startsWith('/reservations') ? 'active' : '' %>">
+        <span class="sidebar-icon">▤</span>
+        <span>Reservations</span>
+        <% if (user.role === 'admin' && pendingCount > 0) { %>
+          <span class="sidebar-badge"><%= pendingCount %></span>
+        <% } %>
+      </a>
+
+      <% if (user.role !== 'admin') { %>
+        <a href="/booking"
+           class="<%= currentPath.startsWith('/booking') ? 'active' : '' %>">
+          <span class="sidebar-icon">▣</span>
+          <span>Booking</span>
+        </a>
+      <% } else { %>
+        <a href="/assets"
+           class="<%= currentPath.startsWith('/assets') ? 'active' : '' %>">
+          <span class="sidebar-icon">▧</span>
+          <span>Assets</span>
+        </a>
+      <% } %>
+
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar">
+          <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
+        </div>
+        <div class="sidebar-user-info">
+          <strong><%= user.name %></strong>
+          <small><%= user.role === 'admin' ? 'Administrator' : user.college %></small>
+        </div>
+      </div>
+
+      <form method="post" action="/logout" class="sidebar-logout-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="sidebar-logout">
+          <span>↪</span> Log out
+        </button>
+      </form>
+    </div>
+
+  </aside>
+
+  <!-- MAIN APPLICATION AREA -->
+  <div class="app-main">
+
+    <header class="app-topbar">
+      <div class="topbar-heading">
+        <span class="topbar-role">
+          <%= user.role === 'admin' ? 'ADMINISTRATOR PORTAL' : 'STUDENT PORTAL' %>
+        </span>
+        <h1><%= title %></h1>
+      </div>
+
+      <div class="topbar-actions">
+
+        <% if (user.role === 'admin') { %>
+          <a class="topbar-notification"
+             href="/reservations?status=in_approval"
+             aria-label="<%= pendingCount %> reservations waiting for approval">
+            ♧
+            <% if (pendingCount > 0) { %>
+              <span><%= pendingCount %></span>
+            <% } %>
+          </a>
+        <% } %>
+
+
+        <div class="topbar-profile">
+          <div class="topbar-avatar">
+            <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
+          </div>
+          <div>
+            <strong><%= user.name %></strong>
+            <small><%= user.role === 'admin' ? 'Admin' : user.college %></small>
+          </div>
+        </div>
+
+      </div>
+    </header>
+
+    <main id="main" class="app-content">
+
+<% } else { %>
+
+<main id="main" class="auth-wrap">
+
 <% } %>
 
-<% if (!user) { %>
-<button type="button" class="theme-toggle theme-floating" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode">
-  <span class="tt-dark">🌙 Dark</span><span class="tt-light">☀️ Light</span>
-</button>
-<% } %>
-
-<main id="main" class="<%= user ? 'container' : 'auth-wrap' %>">
 <% if (flash) { %>
-  <div class="flash flash-<%= flash.type %>" role="status"><%= flash.text %></div>
+  <div class="flash flash-<%= flash.type %>" role="status">
+    <%= flash.text %>
+  </div>
 <% } %>

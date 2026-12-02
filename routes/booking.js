@@ -5,6 +5,7 @@ const R = require('../models/reservationModel');
 const A = require('../models/assetModel');
 const { requireUser, flash } = require('../middleware/auth');
 const { ymd, fmtTime, toInputValue, toSqlDateTime } = require('../helpers');
+const { sendAdminNewReservationNotice } = require('../mailer');
 
 const router = express.Router();
 
@@ -131,6 +132,11 @@ router.post('/booking', requireUser, async (req, res, next) => {
         ? 'All units of that equipment are already booked for part of the time you chose.'
         : `Only ${result.free} unit${result.free === 1 ? ' is' : 's are'} free for part of that time. Lower the quantity or choose another time.`);
     }
+    // Notify the property office in the background; email failure must not undo a booking.
+    R.findDetails(result.id)
+      .then((details) => sendAdminNewReservationNotice(details))
+      .catch((err) => console.error('Admin notification email failed:', err.message));
+
     flash(req, 'success', 'Request sent. Waiting for admin approval.');
     res.redirect('/booking?date=' + start.slice(0, 10));
   } catch (e) { next(e); }

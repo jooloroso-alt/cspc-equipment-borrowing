@@ -1,118 +1,312 @@
+
 <%- include('partials/header') %>
 
-<%# ---------- 1. The four coloured cards (click one to filter) ---------- %>
-<section class="stats" aria-label="Summary">
-  <a class="stat stat-green <%= filters.status === 'in_approval' ? 'is-active' : '' %>" href="/reservations?status=in_approval">
-    <span class="stat-label">In-approval</span><span class="stat-num"><%= counts.in_approval %></span><span class="stat-icon" aria-hidden="true">🕒</span>
-  </a>
-  <a class="stat stat-red <%= filters.status === 'declined' ? 'is-active' : '' %>" href="/reservations?status=declined">
-    <span class="stat-label">Declined</span><span class="stat-num"><%= counts.declined %></span><span class="stat-icon" aria-hidden="true">⚠</span>
-  </a>
-  <a class="stat stat-amber <%= filters.status === 'today' ? 'is-active' : '' %>" href="/reservations?status=today">
-    <span class="stat-label">Start Today</span><span class="stat-num"><%= counts.start_today %></span><span class="stat-icon" aria-hidden="true">⚠</span>
-  </a>
-  <a class="stat stat-amber <%= filters.status === 'overdue' ? 'is-active' : '' %>" href="/reservations?status=overdue">
-    <span class="stat-label">Overdue</span><span class="stat-num"><%= counts.overdue %></span><span class="stat-icon" aria-hidden="true">⚠</span>
-  </a>
-</section>
+<section class="reservations-dashboard">
 
-<%# ---------- 2. Filters ---------- %>
-<form class="filters" method="get" action="/reservations" role="search">
-  <div class="filters-row">
-    <select name="status" aria-label="Status" data-autosubmit>
-      <option value="">All statuses</option>
-      <% [['in_approval','In-approval'],['approved','Approved'],['declined','Declined'],['checked_out','Checked out'],
-          ['returned','Returned'],['cancelled','Cancelled'],['today','Start today'],['overdue','Overdue']].forEach(o => { %>
-        <option value="<%= o[0] %>" <%= filters.status === o[0] ? 'selected' : '' %>><%= o[1] %></option>
-      <% }) %>
-    </select>
-    <% if (user.role === 'admin') { %>
-      <select name="college" aria-label="College" data-autosubmit>
-        <option value="">All colleges</option>
-        <% COLLEGES.forEach(c => { %>
-          <option value="<%= c.code %>" <%= filters.college === c.code ? 'selected' : '' %>><%= c.code %></option>
-        <% }) %>
-      </select>
-    <% } else { %>
-      <span class="college-tag college-<%= user.college %>" title="Your college"><%= user.college %></span>
-    <% } %>
-    <label class="filter-by">Filtered by:
-      <select name="period" data-autosubmit>
-        <option value="all"   <%= filters.period === 'all'   ? 'selected' : '' %>>All Time</option>
-        <option value="today" <%= filters.period === 'today' ? 'selected' : '' %>>Today</option>
-        <option value="week"  <%= filters.period === 'week'  ? 'selected' : '' %>>This Week</option>
-        <option value="month" <%= filters.period === 'month' ? 'selected' : '' %>>This Month</option>
-      </select>
-    </label>
-  </div>
-  <div class="filters-row">
-    <input type="search" name="q" value="<%= filters.q %>" placeholder="Search asset, tag or name" maxlength="60" aria-label="Search">
-    <div class="toolbar">
-      <a class="icon-btn" href="<%= currentUrl %>" title="Refresh" aria-label="Refresh">⟳</a>
-      <button type="button" class="icon-btn" data-fullscreen title="Full screen" aria-label="Full screen">⛶</button>
+  <!-- PAGE INTRODUCTION -->
+  <div class="reservations-heading">
+    <div>
+      <span class="section-eyebrow">
+        <%= user.role === 'admin' ? 'ADMINISTRATION' : 'STUDENT PORTAL' %>
+      </span>
+
+      <h1>
+        <%= user.role === 'admin' ? 'Reservation Management' : 'My Reservations' %>
+      </h1>
+
+      <p class="muted">
+        <%= user.role === 'admin'
+          ? 'Review, manage, and monitor equipment borrowing requests.'
+          : 'View and track the status of your equipment borrowing requests.' %>
+      </p>
     </div>
-  </div>
-</form>
 
-<%# ---------- 3. The table ---------- %>
-<div class="table-wrap">
-  <table class="table">
-    <thead>
-      <tr><th>Name</th><th>College</th><th>Asset Tag</th><th>Qty</th><th>Status</th><th>Requested By</th><th>Start Date</th><th>Due Date</th><th>Notes</th><th>Actions</th></tr>
-    </thead>
-    <tbody>
-    <% if (!rows.length) { %>
-      <tr><td colspan="10" class="empty">No reservations found.</td></tr>
+    <% if (user.role !== 'admin') { %>
+      <a href="/equipment" class="btn btn-primary">
+        Browse Equipment →
+      </a>
     <% } %>
-    <% rows.forEach(r => {
-         const isAdmin = user.role === 'admin';
-         const canCancel = ['in_approval', 'approved'].includes(r.status);
-         const hasMenu = isAdmin || canCancel; %>
-      <tr>
-        <td>
-          <% if (isAdmin) { %><strong><%= r.asset_name %></strong>
-          <% } else { %><a class="link" href="/booking?date=<%= ymd(r.start_date) %>"><%= r.asset_name %></a><% } %>
-        </td>
-        <td><span class="college-tag college-<%= r.college %>"><%= r.college %></span></td>
-        <td><%= r.asset_tag %></td>
-        <td><%= r.qty %></td>
-        <td><span class="pill pill-<%= r.status %>"><%= statusLabel(r.status) %></span></td>
-        <td><span class="avatar" aria-hidden="true"><%= r.requested_by.charAt(0).toUpperCase() %></span> <%= r.requested_by %></td>
-        <td><%= fmtDateTime(r.start_date) %></td>
-        <td class="<%= r.is_overdue ? 'overdue' : '' %>"><%= fmtDateTime(r.due_date) %></td>
-        <td class="notes-cell"><%= r.notes ? r.notes : '—' %></td>
-        <td>
-          <div class="actions">
-            <% if (isAdmin && ['in_approval', 'approved'].includes(r.status)) { %>
-              <%- include('partials/action', { r, action: 'checkout', label: 'Checkout', cls: 'btn btn-outline btn-small' }) %>
-            <% } else if (isAdmin && r.status === 'checked_out') { %>
-              <%- include('partials/action', { r, action: 'return', label: 'Return', cls: 'btn btn-outline btn-small' }) %>
-            <% } %>
+  </div>
 
-            <% if (hasMenu) { %>
-            <div class="menu">
-              <button type="button" class="kebab" aria-haspopup="true" aria-expanded="false"
-                      aria-label="More actions for <%= r.asset_name %>">⋮</button>
-              <div class="menu-list" hidden>
-                <% if (isAdmin && r.status === 'in_approval') { %>
-                  <%- include('partials/action', { r, action: 'approve', label: 'Approve', cls: 'menu-item' }) %>
-                  <%- include('partials/action', { r, action: 'decline', label: 'Decline', cls: 'menu-item' }) %>
-                <% } %>
-                <% if (canCancel) { %>
-                  <%- include('partials/action', { r, action: 'cancel', label: 'Cancel', cls: 'menu-item' }) %>
-                <% } %>
-                <% if (isAdmin) { %>
-                  <%- include('partials/action', { r, action: 'delete', label: 'Delete', cls: 'menu-item danger' }) %>
-                <% } %>
-              </div>
-            </div>
-            <% } %>
+  <!-- SUMMARY CARDS -->
+  <section class="modern-stats" aria-label="Reservation summary">
+
+    <a class="modern-stat stat-blue <%= filters.status === 'in_approval' ? 'is-active' : '' %>"
+       href="/reservations?status=in_approval">
+      <span class="modern-stat-icon">◷</span>
+      <span class="modern-stat-label">In Approval</span>
+      <strong><%= counts.in_approval %></strong>
+      <span class="modern-stat-description">Awaiting approval</span>
+    </a>
+
+    <a class="modern-stat stat-red <%= filters.status === 'declined' ? 'is-active' : '' %>"
+       href="/reservations?status=declined">
+      <span class="modern-stat-icon">!</span>
+      <span class="modern-stat-label">Declined</span>
+      <strong><%= counts.declined %></strong>
+      <span class="modern-stat-description">Declined requests</span>
+    </a>
+
+    <a class="modern-stat stat-amber <%= filters.status === 'today' ? 'is-active' : '' %>"
+       href="/reservations?status=today">
+      <span class="modern-stat-icon">▣</span>
+      <span class="modern-stat-label">Starting Today</span>
+      <strong><%= counts.start_today %></strong>
+      <span class="modern-stat-description">Reservations today</span>
+    </a>
+
+    <a class="modern-stat stat-purple <%= filters.status === 'overdue' ? 'is-active' : '' %>"
+       href="/reservations?status=overdue">
+      <span class="modern-stat-icon">!</span>
+      <span class="modern-stat-label">Overdue</span>
+      <strong><%= counts.overdue %></strong>
+      <span class="modern-stat-description">Past due reservations</span>
+    </a>
+
+  </section>
+
+  <!-- RESERVATION LIST -->
+  <section class="reservation-content">
+
+    <div class="reservation-list-heading">
+      <div>
+        <h2>Reservation Records</h2>
+        <p class="muted">Search, filter, and manage reservation records.</p>
+      </div>
+    </div>
+
+    <!-- FILTERS -->
+    <form class="modern-filters" method="get" action="/reservations" role="search">
+
+      <div class="modern-filter-row">
+
+        <div class="modern-filter-field">
+          <label for="reservation-status">Reservation Status</label>
+          <select id="reservation-status" name="status" data-autosubmit>
+            <option value="">All statuses</option>
+            <% [
+              ['in_approval','In-approval'],
+              ['approved','Approved'],
+              ['declined','Declined'],
+              ['checked_out','Checked out'],
+              ['returned','Returned'],
+              ['cancelled','Cancelled'],
+              ['today','Start today'],
+              ['overdue','Overdue']
+            ].forEach(o => { %>
+              <option value="<%= o[0] %>" <%= filters.status === o[0] ? 'selected' : '' %>>
+                <%= o[1] %>
+              </option>
+            <% }) %>
+          </select>
+        </div>
+
+        <% if (user.role === 'admin') { %>
+          <div class="modern-filter-field">
+            <label for="reservation-college">College</label>
+            <select id="reservation-college" name="college" data-autosubmit>
+              <option value="">All colleges</option>
+              <% COLLEGES.forEach(c => { %>
+                <option value="<%= c.code %>" <%= filters.college === c.code ? 'selected' : '' %>>
+                  <%= c.code %>
+                </option>
+              <% }) %>
+            </select>
           </div>
-        </td>
-      </tr>
-    <% }) %>
-    </tbody>
-  </table>
-</div>
+        <% } else { %>
+          <div class="modern-filter-field">
+            <label>Your College</label>
+            <span class="college-tag college-<%= user.college %>">
+              <%= user.college %>
+            </span>
+          </div>
+        <% } %>
+
+        <div class="modern-filter-field">
+          <label for="reservation-period">Date Period</label>
+          <select id="reservation-period" name="period" data-autosubmit>
+            <option value="all" <%= filters.period === 'all' ? 'selected' : '' %>>All Time</option>
+            <option value="today" <%= filters.period === 'today' ? 'selected' : '' %>>Today</option>
+            <option value="week" <%= filters.period === 'week' ? 'selected' : '' %>>This Week</option>
+            <option value="month" <%= filters.period === 'month' ? 'selected' : '' %>>This Month</option>
+          </select>
+        </div>
+
+      </div>
+
+      <div class="modern-search-row">
+        <input
+          type="search"
+          name="q"
+          value="<%= filters.q %>"
+          placeholder="Search equipment, asset tag, or name..."
+          maxlength="60"
+          aria-label="Search reservations"
+        >
+
+        <div class="toolbar">
+          <button type="button" class="icon-btn" data-fullscreen title="Full screen" aria-label="Full screen">⛶</button>
+        </div>
+      </div>
+
+    </form>
+
+    <!-- TABLE -->
+    <div class="modern-table-wrap">
+      <table class="table modern-reservation-table">
+        <thead>
+          <tr>
+            <th>Equipment</th>
+            <th>College</th>
+            <th>Asset Tag</th>
+            <th>Qty</th>
+            <th>Status</th>
+            <th>Requested By</th>
+            <th>Start Date</th>
+            <th>Due Date</th>
+            <th>Notes</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+
+        <tbody>
+        <% if (!rows.length) { %>
+          <tr>
+            <td colspan="10" class="empty">
+              No reservations found. Try changing your filters.
+            </td>
+          </tr>
+        <% } %>
+
+        <% rows.forEach(r => {
+             const isAdmin = user.role === 'admin';
+             const canCancel = ['in_approval', 'approved'].includes(r.status);
+             const hasMenu = isAdmin || canCancel;
+        %>
+
+          <tr>
+            <td>
+              <% if (isAdmin) { %>
+                <strong><%= r.asset_name %></strong>
+              <% } else { %>
+                <a class="link" href="/booking?date=<%= ymd(r.start_date) %>">
+                  <%= r.asset_name %>
+                </a>
+              <% } %>
+            </td>
+
+            <td>
+              <span class="college-tag college-<%= r.college %>">
+                <%= r.college %>
+              </span>
+            </td>
+
+            <td><%= r.asset_tag %></td>
+            <td><%= r.qty %></td>
+
+            <td>
+              <span class="pill pill-<%= r.status %>">
+                <%= statusLabel(r.status) %>
+              </span>
+            </td>
+
+            <td>
+              <span class="avatar" aria-hidden="true">
+                <%= r.requested_by.charAt(0).toUpperCase() %>
+              </span>
+              <%= r.requested_by %>
+            </td>
+
+            <td><%= fmtDateTime(r.start_date) %></td>
+
+            <td class="<%= r.is_overdue ? 'overdue' : '' %>">
+              <%= fmtDateTime(r.due_date) %>
+            </td>
+
+            <td class="notes-cell">
+              <%= r.notes ? r.notes : '—' %>
+            </td>
+
+            <td>
+              <div class="actions">
+
+                <% if (isAdmin && ['in_approval', 'approved'].includes(r.status)) { %>
+                  <%- include('partials/action', {
+                    r,
+                    action: 'checkout',
+                    label: 'Checkout',
+                    cls: 'btn btn-outline btn-small'
+                  }) %>
+                <% } else if (isAdmin && r.status === 'checked_out') { %>
+                  <%- include('partials/action', {
+                    r,
+                    action: 'return',
+                    label: 'Return',
+                    cls: 'btn btn-outline btn-small'
+                  }) %>
+                <% } %>
+
+                <% if (hasMenu) { %>
+                  <div class="menu">
+                    <button
+                      type="button"
+                      class="kebab"
+                      aria-haspopup="true"
+                      aria-expanded="false"
+                      aria-label="More actions for <%= r.asset_name %>"
+                    >⋮</button>
+
+                    <div class="menu-list" hidden>
+
+                      <% if (isAdmin && r.status === 'in_approval') { %>
+                        <%- include('partials/action', {
+                          r,
+                          action: 'approve',
+                          label: 'Approve',
+                          cls: 'menu-item'
+                        }) %>
+
+                        <%- include('partials/action', {
+                          r,
+                          action: 'decline',
+                          label: 'Decline',
+                          cls: 'menu-item'
+                        }) %>
+                      <% } %>
+
+                      <% if (canCancel) { %>
+                        <%- include('partials/action', {
+                          r,
+                          action: 'cancel',
+                          label: 'Cancel',
+                          cls: 'menu-item'
+                        }) %>
+                      <% } %>
+
+                      <% if (isAdmin) { %>
+                        <%- include('partials/action', {
+                          r,
+                          action: 'delete',
+                          label: 'Delete',
+                          cls: 'menu-item danger'
+                        }) %>
+                      <% } %>
+
+                    </div>
+                  </div>
+                <% } %>
+
+              </div>
+            </td>
+          </tr>
+
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+  </section>
+
+</section>
 
 <%- include('partials/footer') %>

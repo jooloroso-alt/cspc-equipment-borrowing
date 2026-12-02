@@ -102,6 +102,7 @@ app.use(async (req, res, next) => {
 
 // ---- Routes ----
 app.use(require('./routes/auth'));
+app.use(require('./routes/dashboard'));
 app.use(require('./routes/equipment'));
 app.use(require('./routes/reservations'));
 app.use(require('./routes/booking'));

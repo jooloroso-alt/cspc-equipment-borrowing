@@ -162,7 +162,7 @@ async function peakCommitted(assetId) {
 async function findDetails(id) {
   const [rows] = await db.query(
     `SELECT r.id, r.qty, r.start_date, r.due_date, r.notes,
-            a.name AS asset_name, a.asset_tag, u.full_name, u.email
+            a.name AS asset_name, a.asset_tag, a.college, u.full_name, u.email
      FROM reservations r
      JOIN assets a ON a.id = r.asset_id
      JOIN users  u ON u.id = r.user_id
