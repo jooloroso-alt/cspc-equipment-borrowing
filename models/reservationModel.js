@@ -4,8 +4,9 @@ const { COLLEGE_CODES } = require('../helpers');
 
 const STATUSES = ['in_approval', 'approved', 'declined', 'checked_out', 'returned', 'cancelled'];
 
-// A reservation is overdue when it is still open and its due date has passed.
-const OVERDUE = `(r.status IN ('in_approval','approved','checked_out')
+// A reservation is overdue only after the equipment was actually checked out
+// and its due date has passed.
+const OVERDUE = `(r.status = 'checked_out'
                   AND r.due_date IS NOT NULL AND r.due_date < NOW())`;
 const STARTS_TODAY = `(DATE(r.start_date) = CURDATE() AND r.status IN ('in_approval','approved'))`;
 
@@ -18,7 +19,7 @@ const BASE = `
   JOIN users  u ON u.id = r.user_id`;
 
 // ---- LIST with filters (userId = null means "everyone", used by admin) ----
-async function list({ userId, status, q, period, college }) {
+function buildWhere({ userId, status, q, period, college }) {
   const where = [];
   const params = [];
 
@@ -44,30 +45,73 @@ async function list({ userId, status, q, period, college }) {
   };
   if (PERIODS[period]) where.push(PERIODS[period]);
 
-  const sql = BASE + (where.length ? ' WHERE ' + where.join(' AND ') : '') +
-              ' ORDER BY r.start_date DESC LIMIT 200';
-  const [rows] = await db.query(sql, params);
-  return rows;
+  return { clause: where.length ? ' WHERE ' + where.join(' AND ') : '', params };
+}
+
+// Sorting is restricted to a small allow-list, so the ORDER BY can never carry user SQL.
+const SORTS = {
+  start_date: 'r.start_date', due_date: 'r.due_date', status: 'r.status',
+  asset_name: 'a.name', requested_by: 'u.full_name', college: 'a.college'
+};
+
+async function listPaged(opts = {}) {
+  const page = Math.max(1, Number(opts.page) || 1);
+  const perPage = Math.max(1, Math.min(5000, Number(opts.perPage) || 20));
+  const order = SORTS[opts.sort] || SORTS.start_date;
+  const dir = String(opts.dir).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+  const { clause, params } = buildWhere(opts);
+
+  const [[countRow]] = await db.query(
+    `SELECT COUNT(*) AS total FROM reservations r
+     JOIN assets a ON a.id = r.asset_id
+     JOIN users  u ON u.id = r.user_id${clause}`, params);
+  const [rows] = await db.query(
+    BASE + clause + ` ORDER BY ${order} ${dir}, r.id DESC LIMIT ? OFFSET ?`,
+    params.concat([perPage, (page - 1) * perPage]));
+  const total = Number(countRow.total);
+  return { rows, total, page, perPage, pages: Math.max(1, Math.ceil(total / perPage)) };
+}
+
+async function list(opts) {
+  const result = await listPaged({ ...opts, page: 1, perPage: opts.perPage || 200 });
+  return result.rows;
+}
+
+// Used by "Export CSV": the same filters, but no pagination (capped for safety).
+async function exportRows(opts) {
+  const result = await listPaged({ ...opts, page: 1, perPage: 5000 });
+  return result.rows;
 }
 
 // ---- Numbers for the four coloured cards ----
-async function counts(userId) {
+async function counts({ userId = null, college = null } = {}) {
   const params = [];
+  const where = [];
   let sql = `SELECT SUM(r.status = 'in_approval') AS in_approval,
                     SUM(r.status = 'declined')    AS declined,
                     SUM(${STARTS_TODAY})          AS start_today,
                     SUM(${OVERDUE})               AS overdue
              FROM reservations r`;
-  if (userId) { sql += ' WHERE r.user_id = ?'; params.push(userId); }
+  if (college) sql += ' JOIN assets a ON a.id = r.asset_id';
+  if (userId) { where.push('r.user_id = ?'); params.push(userId); }
+  if (college) { where.push('a.college = ?'); params.push(college); }
+  if (where.length) sql += ' WHERE ' + where.join(' AND ');
   const [rows] = await db.query(sql, params);
   const n = (v) => Number(v || 0);   // SUM() returns NULL on an empty table
   return { in_approval: n(rows[0].in_approval), declined: n(rows[0].declined),
            start_today: n(rows[0].start_today), overdue: n(rows[0].overdue) };
 }
 
-async function pendingCount() {
-  const [rows] = await db.query("SELECT COUNT(*) AS n FROM reservations WHERE status = 'in_approval'");
-  return rows[0].n;
+async function pendingCount(college = null) {
+  if (!college) {
+    const [rows] = await db.query("SELECT COUNT(*) AS n FROM reservations WHERE status = 'in_approval'");
+    return Number(rows[0].n);
+  }
+  const [rows] = await db.query(
+    `SELECT COUNT(*) AS n FROM reservations r
+     JOIN assets a ON a.id = r.asset_id
+     WHERE r.status = 'in_approval' AND a.college = ?`, [college]);
+  return Number(rows[0].n);
 }
 
 // ---- Stock check: how many units are in use AT THE BUSIEST MOMENT of [start, due)? ----
@@ -92,7 +136,7 @@ function peakUsage(rows, start, due) {
 // ---- Create a request ONLY if enough units are free for the whole time ----
 // Runs inside a transaction that locks the asset row, so two students clicking at the same moment
 // can never take the last unit twice.
-async function createIfAvailable({ assetId, userId, qty, status, start, due, autoCheckout, notes }) {
+async function createIfAvailable({ assetId, userId, qty, status, start, due, autoCheckout, notes, seriesId }) {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -110,9 +154,9 @@ async function createIfAvailable({ assetId, userId, qty, status, start, due, aut
     if (qty > free) { await conn.rollback(); return { ok: false, reason: 'full', free: Math.max(0, free) }; }
 
     const [r] = await conn.query(
-      `INSERT INTO reservations (asset_id, user_id, qty, status, start_date, due_date, auto_checkout, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [assetId, userId, qty, status, start, due, autoCheckout ? 1 : 0, notes || null]);
+      `INSERT INTO reservations (asset_id, user_id, qty, status, start_date, due_date, auto_checkout, notes, series_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [assetId, userId, qty, status, start, due, autoCheckout ? 1 : 0, notes || null, seriesId || null]);
     await conn.commit();
     return { ok: true, id: r.insertId };
   } catch (e) {
@@ -137,7 +181,9 @@ async function checkout(id) {
     const available = asset.quantity - asset.maintenance_qty - Number(row.taken);
     if (res.qty > available) { await conn.rollback(); return { ok: false, reason: 'stock', available: Math.max(0, available) }; }
 
-    await conn.query("UPDATE reservations SET status = 'checked_out' WHERE id = ?", [id]);
+    await conn.query(
+      "UPDATE reservations SET status = 'checked_out', checked_out_at = COALESCE(checked_out_at, NOW()) WHERE id = ?",
+      [id]);
     await conn.commit();
     return { ok: true };
   } catch (e) {
@@ -161,7 +207,7 @@ async function peakCommitted(assetId) {
 // ---- Everything an e-mail about one request needs (who, what, when) ----
 async function findDetails(id) {
   const [rows] = await db.query(
-    `SELECT r.id, r.qty, r.start_date, r.due_date, r.notes,
+    `SELECT r.id, r.user_id, r.asset_id, r.qty, r.start_date, r.due_date, r.notes,
             a.name AS asset_name, a.asset_tag, a.college, u.full_name, u.email
      FROM reservations r
      JOIN assets a ON a.id = r.asset_id
@@ -170,10 +216,88 @@ async function findDetails(id) {
   return rows[0];
 }
 
+// ---- Full record for the detail / printable slip page ----
+async function findFull(id) {
+  const [rows] = await db.query(
+    `SELECT r.*, a.name AS asset_name, a.asset_tag, a.category, a.image, a.college,
+            u.full_name, u.email, u.role,
+            ${OVERDUE} AS is_overdue
+     FROM reservations r
+     JOIN assets a ON a.id = r.asset_id
+     JOIN users  u ON u.id = r.user_id
+     WHERE r.id = ?`, [id]);
+  const row = rows[0];
+  if (!row) return null;
+  const [log] = await db.query(
+    `SELECT actor_name, actor_role, action, detail, created_at
+     FROM activity_log WHERE entity = 'reservation' AND entity_id = ? ORDER BY id DESC LIMIT 30`, [id]);
+  const [waiting] = await db.query(
+    `SELECT COUNT(*) AS n FROM waitlist WHERE asset_id = ? AND notified = 0`, [row.asset_id]);
+  return { ...row, history: log, waiting_count: Number(waiting[0].n) };
+}
+
+// ---- Remaining units for an arbitrary [start, due) window (used by the booking preview) ----
+async function availability(assetId, start, due) {
+  const [[asset]] = await db.query(
+    'SELECT quantity, maintenance_qty FROM assets WHERE id = ?', [assetId]);
+  if (!asset) return null;
+  let sql = `SELECT start_date, due_date, qty FROM reservations
+             WHERE asset_id = ? AND status IN ('in_approval','approved','checked_out')
+               AND (due_date IS NULL OR due_date > ?)`;
+  const params = [assetId, start];
+  if (due) { sql += ' AND start_date < ?'; params.push(due); }
+  const [rows] = await db.query(sql, params);
+  const usable = asset.quantity - asset.maintenance_qty;
+  const committed = peakUsage(rows, start, due);
+  return { usable, committed, free: Math.max(0, usable - committed) };
+}
+
+// ---- Return with a condition report (kept in the reservation AND the maintenance log) ----
+async function markReturned(id, { conditionIn, damageNotes, actorId, actorName } = {}) {
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[res]] = await conn.query(
+      'SELECT id, asset_id, status FROM reservations WHERE id = ? FOR UPDATE', [id]);
+    if (!res || res.status !== 'checked_out') { await conn.rollback(); return false; }
+    await conn.query(
+      `UPDATE reservations
+       SET status = 'returned', returned_at = NOW(), condition_in = ?, damage_notes = ?
+       WHERE id = ?`,
+      [conditionIn || null, damageNotes || null, id]);
+    if (conditionIn || damageNotes) {
+      await conn.query(
+        `INSERT INTO maintenance_log
+           (asset_id, reservation_id, actor_id, actor_name, condition_note, damage_note)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [res.asset_id, id, actorId || null, actorName || null,
+         conditionIn || null, damageNotes || null]);
+    }
+    await conn.commit();
+    return true;
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
+}
+
+// Condition / repair notes for one asset (shown on the admin detail page).
+async function maintenanceHistory(assetId) {
+  const [rows] = await db.query(
+    `SELECT id, reservation_id, actor_name, condition_note, damage_note, created_at
+     FROM maintenance_log WHERE asset_id = ? ORDER BY id DESC LIMIT 20`, [assetId]);
+  return rows;
+}
+
 // ---- Safe status change: only works if the CURRENT status is allowed ----
 // ownerId (optional) adds "AND user_id = ?" so users can only touch their own rows.
 async function transition(id, to, allowedFrom, ownerId = null) {
-  let sql = 'UPDATE reservations SET status = ? WHERE id = ? AND status IN (?)';
+  const stamps = to === 'checked_out'
+    ? ', checked_out_at = COALESCE(checked_out_at, NOW())'
+    : to === 'returned' ? ', returned_at = NOW()' : '';
+  let sql = `UPDATE reservations SET status = ?${stamps} WHERE id = ? AND status IN (?)`;
   const params = [to, id, allowedFrom];
   if (ownerId) { sql += ' AND user_id = ?'; params.push(ownerId); }
   const [r] = await db.query(sql, params);
@@ -201,16 +325,36 @@ async function forRange(rangeStart, rangeEnd, college) {
   return rows;
 }
 
+// ---- Reminder e-mails: due within 24 hours, and already overdue ----
+async function remindersDue() {
+  const [due] = await db.query(
+    `SELECT id FROM reservations
+     WHERE status IN ('approved','checked_out') AND due_date IS NOT NULL
+       AND due_date > NOW() AND due_date <= DATE_ADD(NOW(), INTERVAL 24 HOUR)
+       AND due_reminder_sent = 0`);
+  const [overdue] = await db.query(
+    `SELECT id FROM reservations
+     WHERE status = 'checked_out' AND due_date IS NOT NULL
+       AND due_date <= NOW() AND overdue_reminder_sent = 0`);
+  return { due: due.map((r) => r.id), overdue: overdue.map((r) => r.id) };
+}
+
+async function markReminder(id, kind) {
+  const col = kind === 'overdue' ? 'overdue_reminder_sent' : 'due_reminder_sent';
+  await db.query(`UPDATE reservations SET ${col} = 1 WHERE id = ?`, [id]);
+}
+
 // ---- "Auto check in/out": runs on every page load ----
 async function runAutomation() {
   const [due] = await db.query(`SELECT id FROM reservations
                                 WHERE auto_checkout = 1 AND status = 'approved' AND start_date <= NOW()
                                   AND (due_date IS NULL OR due_date > NOW())`);
   for (const r of due) await checkout(r.id);        // only checks out when the units are really back
-  await db.query(`UPDATE reservations SET status = 'returned'
+  await db.query(`UPDATE reservations SET status = 'returned', returned_at = NOW()
                   WHERE auto_checkout = 1 AND status = 'checked_out'
                     AND due_date IS NOT NULL AND due_date <= NOW()`);
 }
 
-module.exports = { list, counts, pendingCount, createIfAvailable, checkout, peakCommitted, findDetails, transition,
-                   remove, forRange, runAutomation };
+module.exports = { list, listPaged, exportRows, counts, pendingCount, createIfAvailable, checkout, peakCommitted,
+                   findDetails, findFull, availability, markReturned, maintenanceHistory, transition,
+                   remove, forRange, runAutomation, remindersDue, markReminder };

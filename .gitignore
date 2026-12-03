@@ -1,3 +1,6 @@
 node_modules/
 .env
 *.log
+
+# Uploaded equipment photos are runtime data, not source code.
+public/uploads/

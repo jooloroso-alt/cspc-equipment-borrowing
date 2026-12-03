@@ -86,6 +86,7 @@
               required
               autofocus
               autocomplete="username"
+              value="<%= oldForm.email || '' %>"
             >
           </div>
 
@@ -122,6 +123,10 @@
           <p>
             Don't have an account?
             <a href="/register">Create one</a>
+          </p>
+
+          <p>
+            <a href="/forgot-password">Forgot password?</a>
           </p>
 
           <a href="/resend-verification" class="verification-link">

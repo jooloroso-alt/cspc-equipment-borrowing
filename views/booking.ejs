@@ -124,8 +124,9 @@
         <div class="booking-field">
           <label for="qty">Quantity</label>
           <input id="qty" name="qty" type="number"
-                 min="1" max="999" value="1" required>
+                 min="1" max="999" value="<%= oldForm.qty || 1 %>" required>
           <p class="muted small" id="qty-hint">How many units do you need?</p>
+          <p id="availability-preview" class="availability-preview" aria-live="polite"></p>
         </div>
 
         <div class="booking-date-fields">
@@ -142,9 +143,21 @@
           </div>
         </div>
 
+        <div class="booking-field">
+          <label for="repeat_weeks">Repeat weekly</label>
+          <select id="repeat_weeks" name="repeat_weeks">
+            <% for (let n = 1; n <= 12; n += 1) { %>
+              <option value="<%= n %>" <%= Number(oldForm.repeat_weeks || 1) === n ? 'selected' : '' %>>
+                <%= n === 1 ? 'One request only' : n + ' weekly requests' %>
+              </option>
+            <% } %>
+          </select>
+          <p class="muted small">Useful for a weekly class or laboratory. Each week is checked separately.</p>
+        </div>
+
         <div class="modern-checkbox-group">
           <label class="check">
-            <input type="checkbox" name="indefinite" id="indefinite">
+            <input type="checkbox" name="indefinite" id="indefinite" <%= oldForm.indefinite ? 'checked' : '' %>>
             <span>Indefinite return</span>
           </label>
         </div>
@@ -153,12 +166,12 @@
           <label for="notes">Additional Notes</label>
           <textarea id="notes" name="notes" rows="3"
                     maxlength="255"
-                    placeholder="Enter your purpose or additional details…"></textarea>
+                    placeholder="Enter your purpose or additional details…"><%= oldForm.notes || '' %></textarea>
         </div>
 
         <div class="modern-checkbox-group">
           <label class="check">
-            <input type="checkbox" name="auto_checkout">
+            <input type="checkbox" name="auto_checkout" <%= oldForm.auto_checkout ? 'checked' : '' %>>
             <span>Auto check in/out</span>
           </label>
         </div>
@@ -167,11 +180,32 @@
           Submit Booking Request
         </button>
 
+        <button class="btn btn-outline modern-submit-booking" formaction="/booking/waitlist">
+          Join the waitlist instead
+        </button>
+
         <p class="modern-booking-disclaimer">
-          Your request will be submitted for administrator approval.
+          Your request will be submitted for administrator approval. If the dates are fully booked,
+          join the waitlist and we will e-mail you when units are free.
         </p>
 
       </form>
+
+      <% if (myWaitlist && myWaitlist.length) { %>
+        <div class="my-waitlist">
+          <h4>Your waitlist</h4>
+          <ul>
+            <% myWaitlist.slice(0, 5).forEach(w => { %>
+              <li>
+                <strong><%= w.asset_name %></strong> · <%= w.qty %> unit<%= w.qty === 1 ? '' : 's' %>
+                <span class="pill <%= w.notified ? 'pill-approved' : 'pill-in_approval' %>">
+                  <%= w.notified ? 'Available — book now' : 'Waiting' %>
+                </span>
+              </li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
     </section>
 
   </div>

@@ -1,0 +1,49 @@
+<%- include('partials/header', { title: 'Activity Log' }) %>
+
+<section class="modern-page">
+  <div class="modern-page-heading">
+    <div>
+      <span class="eyebrow">ADMINISTRATION</span>
+      <h2>Activity Log</h2>
+      <p>Every login, password change, reservation action and inventory change is recorded here.</p>
+    </div>
+    <a href="/dashboard" class="btn btn-outline">Back to dashboard</a>
+  </div>
+
+  <section class="modern-table-wrap">
+    <table class="table modern-reservation-table">
+      <thead>
+        <tr><th>When</th><th>Who</th><th>Role</th><th>Action</th><th>Entity</th><th>Details</th></tr>
+      </thead>
+      <tbody>
+        <% if (!rows.length) { %>
+          <tr><td colspan="6" class="empty">No activity recorded yet.</td></tr>
+        <% } %>
+        <% rows.forEach(a => { %>
+          <tr>
+            <td><%= fmtDateTime(a.created_at) %></td>
+            <td><%= a.actor_name || 'System' %></td>
+            <td><%= a.actor_role ? actorRoleLabel(a.actor_role, a.actor_college) : '—' %></td>
+            <td><span class="pill pill-approved"><%= a.action.replace(/_/g, ' ') %></span></td>
+            <td><%= a.entity || '—' %><%= a.entity_id ? ' #' + a.entity_id : '' %></td>
+            <td class="notes-cell"><%= a.detail || '—' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </section>
+
+  <% if (pages > 1) { %>
+    <div class="pagination-bar">
+      <span class="muted">Page <%= page %> of <%= pages %> · <%= total %> entries</span>
+      <nav class="pagination">
+        <a class="btn btn-small btn-outline <%= page <= 1 ? 'disabled' : '' %>"
+           href="/activity?page=<%= Math.max(1, page - 1) %>">‹ Prev</a>
+        <a class="btn btn-small btn-outline <%= page >= pages ? 'disabled' : '' %>"
+           href="/activity?page=<%= Math.min(pages, page + 1) %>">Next ›</a>
+      </nav>
+    </div>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

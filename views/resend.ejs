@@ -1,14 +1,114 @@
 <%- include('partials/header') %>
-<section class="auth-card">
-  <img class="auth-logo" src="/images/cspc-logo.png" alt="CSPC logo" width="96" height="96" data-fallback>
-  <h1>Resend verification email</h1>
-  <p class="muted">Enter the CSPC email you registered with. If it has an unverified account, we will send a new link.</p>
-  <form method="post" action="/resend-verification">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <label for="email">CSPC email</label>
-    <input id="email" name="email" type="email" maxlength="160" required autofocus placeholder="@my.cspc.edu.ph">
-    <button class="btn btn-primary btn-block">Send link</button>
-  </form>
-  <p class="muted center"><a href="/login">Back to log in</a></p>
+
+<section class="auth-page">
+  <div class="auth-container">
+
+    <!-- LEFT SIDE: WELCOME SECTION -->
+    <div class="auth-welcome">
+      <div class="welcome-brand">
+        <img
+          src="/images/cspc-logo.png"
+          alt="CSPC Logo"
+          class="welcome-logo"
+          data-fallback
+        >
+        <div>
+          <h2>CSPC</h2>
+          <span>Equipment Borrowing System</span>
+        </div>
+      </div>
+
+      <div class="welcome-content">
+        <span class="welcome-tag">EMAIL VERIFICATION</span>
+
+        <h1>Verify Your Email.<br>Unlock Your Account.</h1>
+
+        <p>
+          Your CSPC email keeps your account secure.
+          Request a new verification link and follow the
+          steps below to activate your account.
+        </p>
+
+        <div class="welcome-features">
+          <div class="welcome-feature">
+            <span class="feature-icon">01</span>
+            <div>
+              <h3>Check Your Inbox</h3>
+              <p>We will send a fresh verification link to your CSPC email.</p>
+            </div>
+          </div>
+
+          <div class="welcome-feature">
+            <span class="feature-icon">02</span>
+            <div>
+              <h3>Open the Link</h3>
+              <p>Click the link in the email within 24 hours to verify.</p>
+            </div>
+          </div>
+
+          <div class="welcome-feature">
+            <span class="feature-icon">03</span>
+            <div>
+              <h3>Log In and Borrow</h3>
+              <p>Once verified, sign in and start requesting equipment.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="welcome-footer">
+        Camarines Sur Polytechnic Colleges
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE: RESEND FORM -->
+    <div class="auth-form-panel">
+      <div class="auth-form-content">
+
+        <div class="login-heading">
+          <span class="login-label">ACCOUNT ACCESS</span>
+          <h2>Resend Verification</h2>
+          <p>Enter the CSPC email you registered with. If it has an unverified account, we will send a new link.</p>
+        </div>
+
+        <form method="post" action="/resend-verification">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+          <div class="form-group">
+            <label for="email">Email Address</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              maxlength="160"
+              placeholder="@my.cspc.edu.ph"
+              required
+              autofocus
+              autocomplete="email"
+            >
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block login-button">
+            Send Verification Link
+          </button>
+        </form>
+
+        <div class="login-links">
+          <p>
+            Already verified?
+            <a href="/login">Log in</a>
+          </p>
+
+          <p>
+            Don't have an account?
+            <a href="/register">Create one</a>
+          </p>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
 </section>
+
 <%- include('partials/footer') %>

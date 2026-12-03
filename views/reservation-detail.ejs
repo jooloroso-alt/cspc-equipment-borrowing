@@ -1,0 +1,143 @@
+<%- include('partials/header', { title: 'Reservation ' + ref(r.id) }) %>
+
+<section class="modern-page reservation-detail-page">
+  <div class="modern-page-heading">
+    <div>
+      <span class="eyebrow">RESERVATION <%= ref(r.id) %></span>
+      <h2><%= r.asset_name %></h2>
+      <p>
+        <span class="pill pill-<%= r.status %>"><%= statusLabel(r.status) %></span>
+        <% if (r.is_overdue) { %><span class="pill pill-declined">Overdue</span><% } %>
+      </p>
+    </div>
+    <div class="reservation-heading-actions">
+      <a href="/reservations/<%= r.id %>/slip" class="btn btn-outline" target="_blank" rel="noopener">Print slip</a>
+      <% if (!isManager(user)) { %>
+        <a href="/reservations/<%= r.id %>/calendar.ics" class="btn btn-outline">Add to calendar</a>
+      <% } %>
+      <a href="/reservations" class="btn btn-secondary">Back</a>
+    </div>
+  </div>
+
+  <div class="reservation-detail-grid">
+    <section class="detail-card">
+      <div class="detail-photo">
+        <img src="<%= r.image ? '/uploads/equipment/' + r.image : '/images/equipment-placeholder.svg' %>"
+             alt="<%= r.asset_name %>" width="480" height="320">
+        <div>
+          <span class="equipment-category"><%= r.category %></span>
+          <span class="pill pill-<%= r.status %>"><%= statusLabel(r.status) %></span>
+        </div>
+      </div>
+
+      <dl class="detail-list">
+        <div><dt>Reference</dt><dd><strong><%= ref(r.id) %></strong></dd></div>
+        <div><dt>Asset tag</dt><dd><%= r.asset_tag %></dd></div>
+        <div><dt>College</dt><dd><span class="college-tag college-<%= r.college %>"><%= r.college %></span></dd></div>
+        <div><dt>Quantity</dt><dd><%= r.qty %> unit<%= r.qty === 1 ? '' : 's' %></dd></div>
+        <div><dt>Requested by</dt><dd><%= r.full_name %></dd></div>
+        <div><dt>Email</dt><dd><%= r.email %></dd></div>
+        <div><dt>Start</dt><dd><%= fmtDateTime(r.start_date) %></dd></div>
+        <div><dt>Due</dt><dd class="<%= r.is_overdue ? 'overdue' : '' %>"><%= fmtDateTime(r.due_date) %></dd></div>
+        <div><dt>Auto check in/out</dt><dd><%= r.auto_checkout ? 'Yes' : 'No' %></dd></div>
+        <div><dt>Checked out</dt><dd><%= r.checked_out_at ? fmtDateTime(r.checked_out_at) : '—' %></dd></div>
+        <div><dt>Returned</dt><dd><%= r.returned_at ? fmtDateTime(r.returned_at) : '—' %></dd></div>
+        <div><dt>Waiting students</dt><dd><%= r.waiting_count %></dd></div>
+      </dl>
+
+      <% if (r.notes) { %>
+        <div class="detail-note"><strong>Student note</strong><p><%= r.notes %></p></div>
+      <% } %>
+      <% if (r.condition_in || r.damage_notes) { %>
+        <div class="detail-note">
+          <strong>Return condition</strong>
+          <p><%= r.condition_in || 'No condition note.' %></p>
+          <% if (r.damage_notes) { %><p class="overdue">Damage: <%= r.damage_notes %></p><% } %>
+        </div>
+      <% } %>
+    </section>
+
+    <aside class="detail-side">
+      <% if (isManager(user)) { %>
+        <section class="detail-card">
+          <h3>Actions</h3>
+          <div class="detail-actions">
+            <% if (r.status === 'in_approval') { %>
+              <%- include('partials/action', { r, action: 'approve', label: 'Approve', cls: 'btn btn-primary' }) %>
+              <%- include('partials/action', { r, action: 'decline', label: 'Decline', cls: 'btn btn-outline' }) %>
+            <% } %>
+            <% if (['in_approval', 'approved'].includes(r.status)) { %>
+              <%- include('partials/action', { r, action: 'checkout', label: 'Check out', cls: 'btn btn-primary' }) %>
+            <% } %>
+            <% if (r.status === 'checked_out') { %>
+              <form method="post" action="/reservations/<%= r.id %>/return" class="return-condition-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="back" value="<%= currentUrl %>">
+                <label for="condition_in">Condition when returned</label>
+                <input id="condition_in" name="condition_in" maxlength="255"
+                       placeholder="e.g. Good condition, complete set">
+                <label for="damage_notes">Damage / repair note (optional)</label>
+                <input id="damage_notes" name="damage_notes" maxlength="255"
+                       placeholder="e.g. Scratch on the lid">
+                <button class="btn btn-primary">Mark returned</button>
+              </form>
+            <% } %>
+            <% if (['in_approval', 'approved'].includes(r.status)) { %>
+              <%- include('partials/action', { r, action: 'cancel', label: 'Cancel', cls: 'btn btn-ghost' }) %>
+            <% } %>
+            <% if (isSuperAdmin(user)) { %>
+              <%- include('partials/action', { r, action: 'delete', label: 'Delete reservation', cls: 'btn btn-danger' }) %>
+            <% } %>
+          </div>
+        </section>
+      <% } else if (['in_approval', 'approved'].includes(r.status)) { %>
+        <section class="detail-card">
+          <h3>Need to cancel?</h3>
+          <p class="muted">You can cancel this request while it is still waiting or approved.</p>
+          <%- include('partials/action', { r, action: 'cancel', label: 'Cancel my request', cls: 'btn btn-danger' }) %>
+        </section>
+      <% } %>
+
+      <section class="detail-card">
+        <h3>Status history</h3>
+        <% if (!r.history.length) { %>
+          <p class="muted">No recorded history yet.</p>
+        <% } else { %>
+          <ol class="timeline">
+            <% r.history.forEach(h => { %>
+              <li>
+                <strong><%= h.action.replace(/_/g, ' ') %></strong>
+                <span class="muted"><%= fmtDateTime(h.created_at) %></span>
+                <p><%= h.detail || '' %></p>
+                <% if (h.actor_name) { %><small class="muted">by <%= h.actor_name %></small><% } %>
+              </li>
+            <% }) %>
+          </ol>
+        <% } %>
+      </section>
+    </aside>
+  </div>
+
+  <% if (maintenance.length) { %>
+    <section class="detail-card">
+      <h3>Condition and repair history for this equipment</h3>
+      <div class="modern-table-wrap">
+        <table class="table">
+          <thead><tr><th>Date</th><th>Recorded by</th><th>Condition</th><th>Damage / repair</th></tr></thead>
+          <tbody>
+            <% maintenance.forEach(m => { %>
+              <tr>
+                <td><%= fmtDateTime(m.created_at) %></td>
+                <td><%= m.actor_name || '—' %></td>
+                <td><%= m.condition_note || '—' %></td>
+                <td><%= m.damage_note || '—' %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

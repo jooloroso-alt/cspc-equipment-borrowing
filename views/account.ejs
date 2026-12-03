@@ -1,0 +1,74 @@
+<%- include('partials/header') %>
+
+<section class="modern-page account-page">
+  <div class="modern-page-heading">
+    <div>
+      <span class="eyebrow">ACCOUNT</span>
+      <h2>My Account</h2>
+      <p>Your profile details and password settings.</p>
+    </div>
+    <a href="/dashboard" class="btn btn-outline">Back to dashboard</a>
+  </div>
+
+  <div class="account-grid">
+    <section class="account-card">
+      <div class="account-card-head">
+        <div class="account-avatar"><%= me.name ? me.name.charAt(0).toUpperCase() : 'U' %></div>
+        <div>
+          <h3><%= me.name %></h3>
+          <span class="account-role"><%= isSuperAdmin(me) ? 'Administrator' : isCollegeStaff(me) ? me.college + ' College Staff' : 'Student' %></span>
+        </div>
+      </div>
+
+      <dl class="account-details">
+        <div><dt>Email</dt><dd><%= me.email %></dd></div>
+        <div><dt>College</dt><dd><%= me.college || 'Not set' %></dd></div>
+        <div><dt>Status</dt><dd><%= me.email_verified ? 'Email verified' : 'Email not verified' %></dd></div>
+        <div><dt>Member since</dt><dd><%= fmtDateTime(me.created_at) %></dd></div>
+      </dl>
+    </section>
+
+    <section class="account-card">
+      <h3>Change Password</h3>
+      <p class="muted">Use at least 10 characters. You will stay signed in after saving.</p>
+
+      <form method="post" action="/account/password">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="form-group">
+          <label for="current_password">Current Password</label>
+          <div class="password-wrapper">
+            <input id="current_password" name="current_password" type="password"
+                   maxlength="72" placeholder="Enter your current password" required
+                   autocomplete="current-password">
+            <button type="button" class="toggle-password" data-password-toggle="current_password">Show</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="password">New Password</label>
+          <div class="password-wrapper">
+            <input id="password" name="password" type="password" minlength="10"
+                   maxlength="72" placeholder="10 to 72 characters" required
+                   autocomplete="new-password">
+            <button type="button" class="toggle-password" data-password-toggle="password">Show</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="confirm">Confirm New Password</label>
+          <div class="password-wrapper">
+            <input id="confirm" name="confirm" type="password" minlength="10"
+                   maxlength="72" placeholder="Re-enter your new password" required
+                   autocomplete="new-password">
+            <button type="button" class="toggle-password" data-password-toggle="confirm">Show</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save New Password</button>
+      </form>
+    </section>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

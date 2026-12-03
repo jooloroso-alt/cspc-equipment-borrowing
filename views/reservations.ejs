@@ -7,25 +7,32 @@
   <div class="reservations-heading">
     <div>
       <span class="section-eyebrow">
-        <%= user.role === 'admin' ? 'ADMINISTRATION' : 'STUDENT PORTAL' %>
+        <%= isManager(user) ? (isCollegeStaff(user) ? user.college + ' STAFF' : 'ADMINISTRATION') : 'STUDENT PORTAL' %>
       </span>
 
       <h1>
-        <%= user.role === 'admin' ? 'Reservation Management' : 'My Reservations' %>
+        <%= isSuperAdmin(user) ? 'Reservation Management' : isCollegeStaff(user) ? user.college + ' Reservations' : 'My Reservations' %>
       </h1>
 
       <p class="muted">
-        <%= user.role === 'admin'
-          ? 'Review, manage, and monitor equipment borrowing requests.'
+        <%= isManager(user)
+          ? (isCollegeStaff(user)
+            ? 'Review and manage the equipment requests for ' + user.college + '.'
+            : 'Review, manage, and monitor equipment borrowing requests.')
           : 'View and track the status of your equipment borrowing requests.' %>
       </p>
     </div>
 
-    <% if (user.role !== 'admin') { %>
-      <a href="/equipment" class="btn btn-primary">
-        Browse Equipment →
+    <div class="reservation-heading-actions">
+      <% if (!isManager(user)) { %>
+        <a href="/equipment" class="btn btn-primary">
+          Browse Equipment →
+        </a>
+      <% } %>
+      <a href="/reservations/export.csv<%= qs({ page: null }) %>" class="btn btn-outline">
+        Export CSV
       </a>
-    <% } %>
+    </div>
   </div>
 
   <!-- SUMMARY CARDS -->
@@ -101,7 +108,7 @@
           </select>
         </div>
 
-        <% if (user.role === 'admin') { %>
+        <% if (isSuperAdmin(user)) { %>
           <div class="modern-filter-field">
             <label for="reservation-college">College</label>
             <select id="reservation-college" name="college" data-autosubmit>
@@ -151,19 +158,63 @@
 
     </form>
 
+    <% if (isManager(user)) { %>
+      <form id="bulk-form" method="post" action="/reservations/bulk" class="bulk-bar">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="back" value="<%= currentUrl %>">
+        <span class="bulk-count" data-bulk-count>0 selected</span>
+        <select name="action" aria-label="Bulk action">
+          <option value="approve">Approve selected</option>
+          <option value="decline">Decline selected</option>
+          <option value="return">Mark returned</option>
+          <% if (isSuperAdmin(user)) { %>
+            <option value="delete">Delete selected</option>
+          <% } %>
+        </select>
+        <button class="btn btn-small btn-outline">Apply</button>
+      </form>
+    <% } %>
+
     <!-- TABLE -->
     <div class="modern-table-wrap">
       <table class="table modern-reservation-table">
         <thead>
           <tr>
-            <th>Equipment</th>
-            <th>College</th>
+            <% if (isManager(user)) { %>
+              <th class="check-cell"><input type="checkbox" data-check-all aria-label="Select all rows"></th>
+            <% } %>
+            <th>
+              <a class="sort-link" href="<%= qs({ sort: 'asset_name', dir: filters.sort === 'asset_name' && filters.dir === 'asc' ? 'desc' : 'asc', page: 1 }) %>">
+                Equipment<%= filters.sort === 'asset_name' ? (filters.dir === 'asc' ? ' ▲' : ' ▼') : '' %>
+              </a>
+            </th>
+            <th>
+              <a class="sort-link" href="<%= qs({ sort: 'college', dir: filters.sort === 'college' && filters.dir === 'asc' ? 'desc' : 'asc', page: 1 }) %>">
+                College<%= filters.sort === 'college' ? (filters.dir === 'asc' ? ' ▲' : ' ▼') : '' %>
+              </a>
+            </th>
             <th>Asset Tag</th>
             <th>Qty</th>
-            <th>Status</th>
-            <th>Requested By</th>
-            <th>Start Date</th>
-            <th>Due Date</th>
+            <th>
+              <a class="sort-link" href="<%= qs({ sort: 'status', dir: filters.sort === 'status' && filters.dir === 'asc' ? 'desc' : 'asc', page: 1 }) %>">
+                Status<%= filters.sort === 'status' ? (filters.dir === 'asc' ? ' ▲' : ' ▼') : '' %>
+              </a>
+            </th>
+            <th>
+              <a class="sort-link" href="<%= qs({ sort: 'requested_by', dir: filters.sort === 'requested_by' && filters.dir === 'asc' ? 'desc' : 'asc', page: 1 }) %>">
+                Requested By<%= filters.sort === 'requested_by' ? (filters.dir === 'asc' ? ' ▲' : ' ▼') : '' %>
+              </a>
+            </th>
+            <th>
+              <a class="sort-link" href="<%= qs({ sort: 'start_date', dir: filters.sort === 'start_date' && filters.dir === 'asc' ? 'desc' : 'asc', page: 1 }) %>">
+                Start Date<%= filters.sort === 'start_date' ? (filters.dir === 'asc' ? ' ▲' : ' ▼') : '' %>
+              </a>
+            </th>
+            <th>
+              <a class="sort-link" href="<%= qs({ sort: 'due_date', dir: filters.sort === 'due_date' && filters.dir === 'asc' ? 'desc' : 'asc', page: 1 }) %>">
+                Due Date<%= filters.sort === 'due_date' ? (filters.dir === 'asc' ? ' ▲' : ' ▼') : '' %>
+              </a>
+            </th>
             <th>Notes</th>
             <th>Actions</th>
           </tr>
@@ -172,27 +223,31 @@
         <tbody>
         <% if (!rows.length) { %>
           <tr>
-            <td colspan="10" class="empty">
+            <td colspan="<%= isManager(user) ? 11 : 10 %>" class="empty">
               No reservations found. Try changing your filters.
             </td>
           </tr>
         <% } %>
 
         <% rows.forEach(r => {
-             const isAdmin = user.role === 'admin';
+             const manager = isManager(user);
+             const superAdmin = isSuperAdmin(user);
              const canCancel = ['in_approval', 'approved'].includes(r.status);
-             const hasMenu = isAdmin || canCancel;
+             const hasMenu = manager || canCancel;
         %>
 
           <tr>
+            <% if (manager) { %>
+              <td class="check-cell">
+                <input type="checkbox" name="ids" value="<%= r.id %>" form="bulk-form"
+                       aria-label="Select reservation <%= ref(r.id) %>">
+              </td>
+            <% } %>
             <td>
-              <% if (isAdmin) { %>
+              <a class="link" href="/reservations/<%= r.id %>">
                 <strong><%= r.asset_name %></strong>
-              <% } else { %>
-                <a class="link" href="/booking?date=<%= ymd(r.start_date) %>">
-                  <%= r.asset_name %>
-                </a>
-              <% } %>
+              </a>
+              <small class="muted block"><%= ref(r.id) %></small>
             </td>
 
             <td>
@@ -230,14 +285,14 @@
             <td>
               <div class="actions">
 
-                <% if (isAdmin && ['in_approval', 'approved'].includes(r.status)) { %>
+                <% if (manager && ['in_approval', 'approved'].includes(r.status)) { %>
                   <%- include('partials/action', {
                     r,
                     action: 'checkout',
                     label: 'Checkout',
                     cls: 'btn btn-outline btn-small'
                   }) %>
-                <% } else if (isAdmin && r.status === 'checked_out') { %>
+                <% } else if (manager && r.status === 'checked_out') { %>
                   <%- include('partials/action', {
                     r,
                     action: 'return',
@@ -258,7 +313,7 @@
 
                     <div class="menu-list" hidden>
 
-                      <% if (isAdmin && r.status === 'in_approval') { %>
+                      <% if (manager && r.status === 'in_approval') { %>
                         <%- include('partials/action', {
                           r,
                           action: 'approve',
@@ -283,7 +338,7 @@
                         }) %>
                       <% } %>
 
-                      <% if (isAdmin) { %>
+                      <% if (superAdmin) { %>
                         <%- include('partials/action', {
                           r,
                           action: 'delete',
@@ -303,6 +358,25 @@
         <% }) %>
         </tbody>
       </table>
+    </div>
+
+    <div class="pagination-bar">
+      <span class="muted">
+        Showing <%= rows.length ? ((page - 1) * perPage + 1) : 0 %>–<%= Math.min(page * perPage, total) %>
+        of <%= total %> record<%= total === 1 ? '' : 's' %>
+      </span>
+      <% if (pages > 1) { %>
+        <nav class="pagination" aria-label="Reservation pages">
+          <a class="btn btn-small btn-outline <%= page <= 1 ? 'disabled' : '' %>"
+             href="<%= qs({ page: Math.max(1, page - 1) }) %>" <%= page <= 1 ? 'aria-disabled="true"' : '' %>>‹ Prev</a>
+          <% for (let p = Math.max(1, page - 2); p <= Math.min(pages, page + 2); p += 1) { %>
+            <a class="btn btn-small <%= p === page ? 'btn-primary' : 'btn-outline' %>"
+               href="<%= qs({ page: p }) %>"><%= p %></a>
+          <% } %>
+          <a class="btn btn-small btn-outline <%= page >= pages ? 'disabled' : '' %>"
+             href="<%= qs({ page: Math.min(pages, page + 1) }) %>" <%= page >= pages ? 'aria-disabled="true"' : '' %>>Next ›</a>
+        </nav>
+      <% } %>
     </div>
 
   </section>

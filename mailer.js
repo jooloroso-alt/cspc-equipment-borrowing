@@ -59,6 +59,16 @@ async function sendVerificationEmail(to, name, link) {
   });
 }
 
+// ---- Password reset link (valid for one hour) ----
+async function sendPasswordResetEmail(to, name, link) {
+  await deliver({
+    to,
+    subject: 'Reset your CSPC Equipment Borrowing password',
+    text: `Hi ${name},\n\nOpen this link to choose a new password (valid for 1 hour):\n${link}\n\n` +
+          `If you did not ask for this, you can ignore this email — your password stays the same.`
+  });
+}
+
 // ---- Tell a student what the property office did with their request ----
 const NOTICE = {
   approved:  { word: 'approved',  line: 'Good news! Your equipment request was APPROVED.',
@@ -66,16 +76,26 @@ const NOTICE = {
   declined:  { word: 'declined',  line: 'Your equipment request was DECLINED by the property office.',
                next: 'You can send a new request for another time, or ask the property office why.' },
   cancelled: { word: 'cancelled', line: 'Your equipment request was CANCELLED by the property office.',
-               next: 'You can send a new request if you still need the equipment.' }
+               next: 'You can send a new request if you still need the equipment.' },
+  checked_out: { word: 'checked out', line: 'Your equipment has been CHECKED OUT to you.',
+                 next: 'Please return it on or before the date shown above.', subject: 'Equipment checked out' },
+  returned:  { word: 'returned',  line: 'Your equipment has been marked as RETURNED. Thank you!',
+               next: 'You can send another request any time.', subject: 'Equipment returned' },
+  reminder:  { word: 'due soon',  line: 'REMINDER: Your borrowed equipment is due soon.',
+               next: 'Please return it on time to avoid an overdue record.', subject: 'Reminder: equipment due soon' },
+  overdue:   { word: 'overdue',   line: 'Your borrowed equipment is now OVERDUE.',
+               next: 'Please return it to the property office as soon as possible.', subject: 'Overdue: please return equipment' }
 };
 
 
 
-// ---- Notify administrators when a student submits a new request ----
+// ---- Notify the property office (super admins + that college's staff) ----
 async function sendAdminNewReservationNotice(d) {
   if (!d) return;
   const [admins] = await db.query(
-    "SELECT email FROM users WHERE role = 'admin' AND email_verified = 1"
+    `SELECT email FROM users
+     WHERE role = 'admin' AND email_verified = 1
+       AND (college IS NULL OR college = ?)`, [d.college || null]
   );
   if (!admins.length) return;
 
@@ -117,7 +137,51 @@ async function sendReservationNotice(d, kind) {
   ];
   if (d.notes) lines.push(`Your note: ${d.notes}`);
   lines.push('', n.next, '', `See all your requests: ${base}/reservations`, '', 'CSPC Equipment Borrowing');
-  await deliver({ to: d.email, subject: `Your request was ${n.word}: ${d.asset_name}`, text: lines.join('\n') });
+  const subject = n.subject || `Your request was ${n.word}`;
+  await deliver({ to: d.email, subject: `${subject}: ${d.asset_name}`, text: lines.join('\n') });
 }
 
-module.exports = { sendVerificationEmail, sendReservationNotice, sendAdminNewReservationNotice };
+// ---- Waitlist: equipment the student wanted is free again ----
+async function sendWaitlistEmail(to, name, assetName) {
+  const base = (process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
+  await deliver({
+    to,
+    subject: `Equipment available again: ${assetName}`,
+    text: `Hi ${name},\n\nGood news — ${assetName} is available again.\n` +
+          `Send a new request before someone else books it:\n${base}/booking\n\n` +
+          `CSPC Equipment Borrowing`
+  });
+}
+
+// ---- Daily summary for super admins (all colleges) or one college's staff ----
+async function sendAdminDigest({ pending, overdue, unverified, college = null }) {
+  const [admins] = college
+    ? await db.query(
+        `SELECT email, full_name FROM users
+         WHERE role = 'admin' AND college = ? AND email_verified = 1`, [college])
+    : await db.query(
+        `SELECT email, full_name FROM users
+         WHERE role = 'admin' AND college IS NULL AND email_verified = 1`);
+  if (!admins.length) return;
+  const base = (process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
+  const scope = college ? `${college} ` : '';
+  const collegeQuery = college ? `&college=${encodeURIComponent(college)}` : '';
+  const text = [
+    `Daily ${scope}property office summary`, '',
+    `Pending approvals:     ${pending}`,
+    `Overdue reservations:  ${overdue}`,
+    `Unverified accounts:   ${unverified}`, '',
+    `Open the dashboard: ${base}/dashboard`,
+    `Manage requests:    ${base}/reservations?status=in_approval${collegeQuery}`,
+    `Overdue requests:   ${base}/reservations?status=overdue${collegeQuery}`, '',
+    'CSPC Equipment Borrowing'
+  ].join('\n');
+  await Promise.all(admins.map((admin) => deliver({
+    to: admin.email,
+    subject: `Daily ${scope}summary: ${pending} pending, ${overdue} overdue`,
+    text
+  })));
+}
+
+module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendReservationNotice,
+                   sendAdminNewReservationNotice, sendWaitlistEmail, sendAdminDigest };

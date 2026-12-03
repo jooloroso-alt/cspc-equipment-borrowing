@@ -1,4 +1,4 @@
-// routes/assets.js - admin-only equipment management, one tab per college.
+// routes/assets.js - equipment management, scoped to a College Staff account or all colleges for the super admin.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -6,12 +6,16 @@ const express = require('express');
 const multer = require('multer');
 const A = require('../models/assetModel');
 const R = require('../models/reservationModel');
-const { requireAdmin, csrfValid, flash } = require('../middleware/auth');
-const { COLLEGES, COLLEGE_CODES } = require('../helpers');
+const activity = require('../models/activityModel');
+const { requireManager, requireSuperAdmin, csrfValid, flash } = require('../middleware/auth');
+const { COLLEGES, COLLEGE_CODES, isCollegeStaff } = require('../helpers');
 
 const router = express.Router();
 
-// After every action the admin lands back on the SAME college tab:  /assets?college=CEA
+// null = super admin (all colleges); "CCS" = that college's staff.
+const scopeCollege = (user) => (isCollegeStaff(user) ? user.college : null);
+
+// After every action the manager lands back on the SAME college tab:  /assets?college=CEA
 const tabUrl = (college) => '/assets' + (COLLEGE_CODES.includes(college) ? '?college=' + college : '');
 
 // ----- Equipment photos -----
@@ -53,25 +57,39 @@ function readAsset(body) {
   return { data };
 }
 
-// ----- The page: one tab per college -----
-router.get('/assets', requireAdmin, async (req, res, next) => {
+// ----- The page: one tab per college (staff see only their own tab) -----
+router.get('/assets', requireManager, async (req, res, next) => {
   try {
-    const all = await A.list();
-    const tabs = COLLEGES.map((c) => {
-      const items = all.filter((a) => a.college === c.code);
-      return { ...c, items, units: items.reduce((n, a) => n + a.quantity, 0) };
-    });
-    const current = tabs.find((t) => t.code === req.query.college) || tabs[0];   // unknown value -> first tab
+    const scope = scopeCollege(req.session.user);
+    const all = await A.list(scope);
+    const tabs = COLLEGES
+      .filter((c) => !scope || c.code === scope)
+      .map((c) => {
+        const items = all.filter((a) => a.college === c.code);
+        return { ...c, items, units: items.reduce((n, a) => n + a.quantity, 0) };
+      });
+    const requested = scope || req.query.college;
+    const current = tabs.find((t) => t.code === requested) || tabs[0];   // unknown value -> first tab
     res.render('assets', { title: 'Assets', tabs, current });
   } catch (e) { next(e); }
 });
 
-router.post('/assets', requireAdmin, async (req, res, next) => {
-  const back = tabUrl(String(req.body.college || ''));
+router.post('/assets', requireManager, async (req, res, next) => {
+  const scope = scopeCollege(req.session.user);
+  const back = tabUrl(scope || String(req.body.college || ''));
   try {
     const { data, error } = readAsset(req.body);
+    if (scope && data.college !== scope) {
+      flash(req, 'error', 'You can only add equipment to your own college.');
+      return res.redirect(back);
+    }
     if (error) flash(req, 'error', error);
-    else { await A.create(data); flash(req, 'success', 'Asset added.'); }
+    else {
+      const id = await A.create(data);
+      await activity.log({ actor: req.session.user, action: 'asset_create', entity: 'asset',
+        entityId: id, detail: `${data.name} (${data.tag}) x${data.quantity}` });
+      flash(req, 'success', 'Asset added.');
+    }
     res.redirect(back);
   } catch (e) {
     if (e.code === 'ER_DUP_ENTRY') { flash(req, 'error', 'That asset tag already exists.'); return res.redirect(back); }
@@ -79,34 +97,58 @@ router.post('/assets', requireAdmin, async (req, res, next) => {
   }
 });
 
-router.post('/assets/:id', requireAdmin, async (req, res, next) => {
-  const back = tabUrl(String(req.body.college || ''));
+router.post('/assets/:id', requireManager, async (req, res, next) => {
+  const scope = scopeCollege(req.session.user);
   try {
     const id = Number.parseInt(req.params.id, 10);
+    const asset = Number.isInteger(id) ? await A.findById(id) : null;
+    if (!asset) {
+      flash(req, 'error', 'Invalid asset.');
+      return res.redirect('/assets');
+    }
+    if (scope && asset.college !== scope) {
+      flash(req, 'error', 'That asset belongs to another college.');
+      return res.redirect(tabUrl(scope));
+    }
+
+    const back = tabUrl(asset.college);
     const { data, error } = readAsset(req.body);
+    if (scope) data.college = scope;                 // staff cannot move equipment to another college
     // Units that are borrowed now, or that students already asked for at the same time, must stay in service
-    const mustStay = !error && Number.isInteger(id)
+    const mustStay = !error
       ? Math.max(await A.borrowedUnits(id), await R.peakCommitted(id)) : 0;
-    if (error || !Number.isInteger(id)) flash(req, 'error', error || 'Invalid asset.');
+    if (error) flash(req, 'error', error);
     else if (data.quantity - data.maintenance < mustStay) {
       flash(req, 'error', `At least ${mustStay} unit${mustStay === 1 ? '' : 's'} must stay in service, because students have borrowed or requested ` +
                           `${mustStay === 1 ? 'it' : 'them'} at the same time. Lower the units in maintenance (or raise the quantity).`);
     }
-    else flash(req, (await A.update(id, data)) ? 'success' : 'error', 'Asset saved.');
+    else {
+      const saved = await A.update(id, data);
+      if (saved) {
+        await activity.log({ actor: req.session.user, action: 'asset_update', entity: 'asset',
+          entityId: id, detail: `${data.name} (${data.tag}) x${data.quantity}` });
+      }
+      flash(req, saved ? 'success' : 'error', 'Asset saved.');
+    }
     res.redirect(back);
   } catch (e) {
-    if (e.code === 'ER_DUP_ENTRY') { flash(req, 'error', 'That asset tag already exists.'); return res.redirect(back); }
+    if (e.code === 'ER_DUP_ENTRY') { flash(req, 'error', 'That asset tag already exists.'); return res.redirect('/assets'); }
     next(e);
   }
 });
 
-router.post('/assets/:id/delete', requireAdmin, async (req, res, next) => {
+router.post('/assets/:id/delete', requireSuperAdmin, async (req, res, next) => {
   let back = '/assets';
   try {
     const id = Number.parseInt(req.params.id, 10);
     const asset = Number.isInteger(id) ? await A.findById(id) : null;
     back = tabUrl(asset && asset.college);
-    if (asset && (await A.remove(id))) { removeFile(asset.image); flash(req, 'success', 'Asset deleted.'); }
+    if (asset && (await A.remove(id))) {
+      removeFile(asset.image);
+      await activity.log({ actor: req.session.user, action: 'asset_delete', entity: 'asset',
+        entityId: id, detail: `${asset.name} (${asset.asset_tag})` });
+      flash(req, 'success', 'Asset deleted.');
+    }
     else flash(req, 'error', 'Could not delete that asset.');
     res.redirect(back);
   } catch (e) {
@@ -120,11 +162,12 @@ router.post('/assets/:id/delete', requireAdmin, async (req, res, next) => {
 });
 
 // ----- Upload / replace a photo (multipart form) -----
-router.post('/assets/:id/image', requireAdmin, (req, res, next) => {
+router.post('/assets/:id/image', requireManager, (req, res, next) => {
   upload.single('image')(req, res, async (err) => {
     try {
       const id = Number.parseInt(req.params.id, 10);
       const asset = Number.isInteger(id) ? await A.findById(id) : null;
+      const scope = scopeCollege(req.session.user);
       const back = tabUrl(asset && asset.college);
 
       if (err) {
@@ -134,6 +177,10 @@ router.post('/assets/:id/image', requireAdmin, (req, res, next) => {
       // The token is inside the multipart form, so it is checked here instead of in app.js
       if (!csrfValid(req, req.body && req.body._csrf)) {
         return res.status(403).render('error', { title: 'Blocked', message: 'Invalid or missing security token. Go back, refresh the page, and try again.' });
+      }
+      if (scope && asset && asset.college !== scope) {
+        flash(req, 'error', 'That asset belongs to another college.');
+        return res.redirect(tabUrl(scope));
       }
       const type = req.file ? imageType(req.file.buffer) : null;
       if (!asset || !type) {
@@ -152,10 +199,15 @@ router.post('/assets/:id/image', requireAdmin, (req, res, next) => {
 });
 
 // ----- Remove a photo (the equipment goes back to the placeholder) -----
-router.post('/assets/:id/image/delete', requireAdmin, async (req, res, next) => {
+router.post('/assets/:id/image/delete', requireManager, async (req, res, next) => {
   try {
     const id = Number.parseInt(req.params.id, 10);
     const asset = Number.isInteger(id) ? await A.findById(id) : null;
+    const scope = scopeCollege(req.session.user);
+    if (scope && asset && asset.college !== scope) {
+      flash(req, 'error', 'That asset belongs to another college.');
+      return res.redirect(tabUrl(scope));
+    }
     if (asset) { await A.setImage(id, null); removeFile(asset.image); flash(req, 'success', 'Photo removed.'); }
     res.redirect(tabUrl(asset && asset.college));
   } catch (e) { next(e); }

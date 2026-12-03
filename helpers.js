@@ -56,5 +56,16 @@ const lettersOnly = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g
 const expectedStudentEmail = (first, last) =>
   lettersOnly(first).slice(0, 2) + lettersOnly(last) + STUDENT_EMAIL_DOMAIN;
 
+// ---- Roles -----------------------------------------------------------
+// A College Staff account is stored as role "admin" WITH a college.
+// A super admin is role "admin" with NO college and can see every college.
+const isSuperAdmin = (user) => Boolean(user && user.role === 'admin' && !user.college);
+const isCollegeStaff = (user) => Boolean(user && user.role === 'admin' && user.college);
+const isManager = (user) => isSuperAdmin(user) || isCollegeStaff(user);
+const roleLabel = (role) => ({ user: 'Student', admin: 'Administrator', staff: 'College Staff' }[role] || role);
+const actorRoleLabel = (role, college) =>
+  role === 'admin' && college ? `College Staff (${college})` : roleLabel(role);
+
 module.exports = { expectedStudentEmail, lettersOnly, STUDENT_EMAIL_DOMAIN, COLLEGES, COLLEGE_CODES,
-                   statusLabel, ymd, fmtDateTime, fmtTime, toInputValue, toSqlDateTime };
+                   statusLabel, ymd, fmtDateTime, fmtTime, toInputValue, toSqlDateTime,
+                   isSuperAdmin, isCollegeStaff, isManager, roleLabel, actorRoleLabel };

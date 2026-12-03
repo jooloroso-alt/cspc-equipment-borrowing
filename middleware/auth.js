@@ -1,24 +1,38 @@
 // middleware/auth.js - route guards.
 const crypto = require('crypto');
+const { isManager, isSuperAdmin } = require('../helpers');
 
-// requireLogin: any signed-in person.  requireAdmin: role must be "admin".
+// requireLogin: any signed-in person.
 function requireLogin(req, res, next) {
   if (!req.session.user) return res.redirect('/login');
   next();
 }
 
-function requireAdmin(req, res, next) {
+// Super admin only: every college, every action.
+function requireSuperAdmin(req, res, next) {
   if (!req.session.user) return res.redirect('/login');
-  if (req.session.user.role !== 'admin') {
-    return res.status(403).render('error', { title: 'Forbidden', message: 'This page is for administrators only.' });
+  if (!isSuperAdmin(req.session.user)) {
+    return res.status(403).render('error', { title: 'Forbidden', message: 'This page is for the property office super admin only.' });
   }
   next();
 }
 
-// Borrowing pages are for students/staff. Admins manage requests instead of making them.
+// Managers: the super admin OR a College Staff account (scoped by college in the route).
+function requireManager(req, res, next) {
+  if (!req.session.user) return res.redirect('/login');
+  if (!isManager(req.session.user)) {
+    return res.status(403).render('error', { title: 'Forbidden', message: 'This page is for property office staff only.' });
+  }
+  next();
+}
+
+// Kept as an alias for older code; new code should use requireSuperAdmin/requireManager.
+const requireAdmin = requireSuperAdmin;
+
+// Borrowing pages are for students. Managers handle requests instead of making them.
 function requireUser(req, res, next) {
   if (!req.session.user) return res.redirect('/login');
-  if (req.session.user.role === 'admin') return res.redirect('/reservations');
+  if (isManager(req.session.user)) return res.redirect('/reservations');
   next();
 }
 
@@ -34,4 +48,4 @@ function flash(req, type, text) {
   req.session.flash = { type, text };
 }
 
-module.exports = { requireLogin, requireAdmin, requireUser, csrfValid, flash };
+module.exports = { requireLogin, requireSuperAdmin, requireAdmin, requireManager, requireUser, csrfValid, flash };

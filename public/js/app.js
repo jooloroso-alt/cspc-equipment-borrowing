@@ -98,3 +98,78 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+// 9. Printable slip.
+const printBtn = document.querySelector('[data-print]');
+if (printBtn) printBtn.addEventListener('click', () => window.print());
+
+// 11. Bulk selection toolbar on the reservations table.
+const bulkForm = document.getElementById('bulk-form');
+if (bulkForm) {
+  const boxes = () => Array.from(document.querySelectorAll('input[name="ids"][form="bulk-form"]'));
+  const count = bulkForm.querySelector('[data-bulk-count]');
+  const checkAll = document.querySelector('[data-check-all]');
+  const sync = () => {
+    const selected = boxes().filter((b) => b.checked).length;
+    if (count) count.textContent = `${selected} selected`;
+    if (checkAll) checkAll.checked = boxes().length > 0 && selected === boxes().length;
+  };
+  boxes().forEach((b) => b.addEventListener('change', sync));
+  if (checkAll) checkAll.addEventListener('change', () => {
+    boxes().forEach((b) => { b.checked = checkAll.checked; });
+    sync();
+  });
+  bulkForm.addEventListener('submit', (e) => {
+    if (!boxes().some((b) => b.checked)) {
+      e.preventDefault();
+      alert('Select at least one reservation first.');
+    }
+  });
+  sync();
+}
+
+// 10. Stop double-clicks from sending the same POST twice.
+//     Registered after the confirm / bulk checks above, so a cancelled form is not left disabled.
+document.querySelectorAll('form[method="post"]').forEach((form) => {
+  form.addEventListener('submit', (e) => {
+    if (e.defaultPrevented) return;
+    if (form.dataset.submitting === '1') { e.preventDefault(); return; }
+    form.dataset.submitting = '1';
+    const btn = e.submitter || form.querySelector('button[type="submit"], button:not([type])');
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('is-busy');
+      if (!btn.dataset.originalText) btn.dataset.originalText = btn.textContent;
+      btn.textContent = btn.dataset.busyText || 'Working…';
+    }
+  });
+});
+
+// 11. Booking form: show how many units are free for the chosen dates.
+const availBox = document.getElementById('availability-preview');
+if (availBox && assetSelect && startInput) {
+  let timer = null;
+  const check = () => {
+    const assetId = assetSelect.value;
+    const start = startInput.value;
+    const dueInput = document.getElementById('due');
+    const due = dueInput && !dueInput.disabled ? dueInput.value : '';
+    if (!assetId || !start) { availBox.textContent = ''; return; }
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ asset_id: assetId, start, due });
+        const res = await fetch('/api/availability?' + params.toString(), {
+          headers: { 'Accept': 'application/json' }
+        });
+        const data = await res.json();
+        if (!data.ok) { availBox.textContent = ''; return; }
+        availBox.textContent = `${data.free} of ${data.usable} unit${data.usable === 1 ? '' : 's'} free for those dates.`;
+        availBox.className = 'availability-preview ' + (data.free > 0 ? 'ok' : 'full');
+      } catch (e) { availBox.textContent = ''; }
+    }, 250);
+  };
+  [assetSelect, startInput, document.getElementById('due'), document.getElementById('indefinite')]
+    .filter(Boolean).forEach((el) => el.addEventListener('change', check));
+  check();
+}

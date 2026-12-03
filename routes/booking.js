@@ -1,8 +1,11 @@
 // routes/booking.js - calendar (month/week) + booking form, for students only.
 // Everything is limited to the college saved on the student's account.
+const crypto = require('crypto');
 const express = require('express');
 const R = require('../models/reservationModel');
 const A = require('../models/assetModel');
+const activity = require('../models/activityModel');
+const waitlist = require('../models/waitlistModel');
 const { requireUser, flash } = require('../middleware/auth');
 const { ymd, fmtTime, toInputValue, toSqlDateTime } = require('../helpers');
 const { sendAdminNewReservationNotice } = require('../mailer');
@@ -69,15 +72,21 @@ router.get('/booking', requireUser, async (req, res, next) => {
                   inMonth: view === 'week' || d.getMonth() === anchor.getMonth() });
     }
 
-    // 3. Form data (default: next full hour, for two hours)
+    // 3. Form data (default: next full hour, for two hours). After a failed POST,
+    //    the values the student just typed are restored instead.
+    const old = res.locals.oldForm || {};
     const startDefault = new Date(); startDefault.setHours(startDefault.getHours() + 1, 0, 0, 0);
     const dueDefault = new Date(startDefault.getTime() + 2 * 60 * 60 * 1000);
-    const defaults = { start: toInputValue(startDefault), due: toInputValue(dueDefault) };
+    const defaults = {
+      start: old.start || toInputValue(startDefault),
+      due: old.due || toInputValue(dueDefault)
+    };
 
     res.render('booking', {
       title: 'Asset Booking', defaults,
-      selectedAsset: Number.parseInt(req.query.asset, 10) || 0,   // set by the Book button on /equipment
+      selectedAsset: Number.parseInt(old.asset_id || req.query.asset, 10) || 0,   // set by the Book button on /equipment
       assets: await A.listBookable(me.college),                  // only this college's equipment
+      myWaitlist: await waitlist.listForUser(me.id),
       cal: { view, title, days, todayYmd: todayKey, anchorYmd: ymd(anchor), prevYmd: ymd(prev), nextYmd: ymd(next) }
     });
   } catch (e) { next(e); }
@@ -87,13 +96,26 @@ router.get('/booking', requireUser, async (req, res, next) => {
 router.post('/booking', requireUser, async (req, res, next) => {
   try {
     const me = req.session.user;
-    const fail = (text) => { flash(req, 'error', text); return res.redirect('/booking'); };
+    const fail = (text) => {
+      // Keep the values the student typed so the form can be refilled after the redirect.
+      req.session.oldForm = {
+        asset_id: req.body.asset_id, qty: req.body.qty, start: req.body.start,
+        due: req.body.due, notes: req.body.notes,
+        repeat_weeks: req.body.repeat_weeks,
+        indefinite: req.body.indefinite === 'on',
+        auto_checkout: req.body.auto_checkout === 'on'
+      };
+      flash(req, 'error', text);
+      const date = String(req.body.start || '').slice(0, 10);
+      return res.redirect('/booking' + (/^\d{4}-\d{2}-\d{2}$/.test(date) ? '?date=' + date : ''));
+    };
 
     const assetId = Number.parseInt(req.body.asset_id, 10);
     const rawQty = String(req.body.qty === undefined ? '' : req.body.qty).trim();
     const qty = rawQty === '' ? 1 : Number(rawQty);              // blank = 1 unit
     const indefinite = req.body.indefinite === 'on';
     const notes = String(req.body.notes || '').trim().slice(0, 255);
+    const repeatWeeks = Math.max(1, Math.min(12, Number.parseInt(req.body.repeat_weeks, 10) || 1));
 
     const start = toSqlDateTime(String(req.body.start || ''));
     const due = indefinite ? null : toSqlDateTime(String(req.body.due || ''));
@@ -121,24 +143,94 @@ router.post('/booking', requireUser, async (req, res, next) => {
                   (asset.maintenance_qty ? ` (${asset.maintenance_qty} under maintenance).` : '.'));
     }
 
-    // The stock check and the insert happen together, so the last unit can never be taken twice
-    const result = await R.createIfAvailable({
-      assetId, userId: me.id, qty, start, due, notes,
-      status: 'in_approval',                                // the admin approves it later
-      autoCheckout: req.body.auto_checkout === 'on'
-    });
-    if (!result.ok) {
-      return fail(result.free === 0
-        ? 'All units of that equipment are already booked for part of the time you chose.'
-        : `Only ${result.free} unit${result.free === 1 ? ' is' : 's are'} free for part of that time. Lower the quantity or choose another time.`);
+    // A weekly series creates one independent reservation per week.
+    // Every week is stock-checked, so later weeks cannot silently overbook the equipment.
+    const seriesId = repeatWeeks > 1 ? crypto.randomBytes(16).toString('hex') : null;
+    const createdIds = [];
+    for (let week = 0; week < repeatWeeks; week += 1) {
+      const shift = week * 7 * 24 * 60 * 60 * 1000;
+      const weekStart = new Date(new Date(start.replace(' ', 'T')).getTime() + shift);
+      const weekDue = due ? new Date(new Date(due.replace(' ', 'T')).getTime() + shift) : null;
+      const result = await R.createIfAvailable({
+        assetId, userId: me.id, qty,
+        start: toSqlDateTime(toInputValue(weekStart)),
+        due: weekDue ? toSqlDateTime(toInputValue(weekDue)) : null,
+        notes, status: 'in_approval',                        // the admin approves it later
+        autoCheckout: req.body.auto_checkout === 'on',
+        seriesId
+      });
+      if (!result.ok) {
+        const prefix = week === 0 ? '' : `Week ${week + 1} could not be booked. `;
+        if (createdIds.length) {
+          flash(req, 'error', `${prefix}The first ${createdIds.length} week${createdIds.length === 1 ? ' was' : 's were'} booked, ` +
+            `but the rest were not. Check the calendar and send the remaining week(s) separately.`);
+          return res.redirect('/booking?date=' + start.slice(0, 10));
+        }
+        return fail(prefix + (result.free === 0
+          ? 'All units of that equipment are already booked for part of the time you chose.'
+          : `Only ${result.free} unit${result.free === 1 ? ' is' : 's are'} free for part of that time. Lower the quantity or choose another time.`));
+      }
+      createdIds.push(result.id);
     }
+
+    await activity.log({
+      actor: me, action: 'booking_create', entity: 'reservation', entityId: createdIds[0],
+      detail: `${asset.name} x${qty} - ${repeatWeeks} week${repeatWeeks === 1 ? '' : 's'}`
+    });
+
     // Notify the property office in the background; email failure must not undo a booking.
-    R.findDetails(result.id)
-      .then((details) => sendAdminNewReservationNotice(details))
+    Promise.all(createdIds.map((id) => R.findDetails(id)))
+      .then((rows) => Promise.all(rows.map((details) => sendAdminNewReservationNotice(details))))
       .catch((err) => console.error('Admin notification email failed:', err.message));
 
-    flash(req, 'success', 'Request sent. Waiting for admin approval.');
+    flash(req, 'success', repeatWeeks === 1
+      ? 'Request sent. Waiting for admin approval.'
+      : `${repeatWeeks} weekly requests sent. Waiting for admin approval.`);
     res.redirect('/booking?date=' + start.slice(0, 10));
+  } catch (e) { next(e); }
+});
+
+// POST /booking/waitlist - remember a student who could not get the units they wanted.
+router.post('/booking/waitlist', requireUser, async (req, res, next) => {
+  try {
+    const me = req.session.user;
+    const assetId = Number.parseInt(req.body.asset_id, 10);
+    const qty = Math.max(1, Math.min(999, Number.parseInt(req.body.qty, 10) || 1));
+    const start = toSqlDateTime(String(req.body.start || ''));
+    const due = req.body.indefinite === 'on' ? null : toSqlDateTime(String(req.body.due || ''));
+    const asset = Number.isInteger(assetId) ? await A.findById(assetId) : null;
+
+    if (!asset || asset.college !== me.college) {
+      flash(req, 'error', 'Choose one of your college equipment items first.');
+      return res.redirect('/booking');
+    }
+    if (!start || (!due && req.body.indefinite !== 'on')) {
+      flash(req, 'error', 'Enter a valid start and return time before joining the waitlist.');
+      return res.redirect('/booking');
+    }
+
+    await waitlist.add({ assetId, userId: me.id, qty, start, due });
+    await activity.log({
+      actor: me, action: 'waitlist_join', entity: 'asset', entityId: assetId,
+      detail: `${asset.name} x${qty}`
+    });
+    flash(req, 'success', 'You are on the waitlist. We will e-mail you when that equipment is free again.');
+    res.redirect('/booking');
+  } catch (e) { next(e); }
+});
+
+// GET /api/availability - used by the booking form to preview free units.
+router.get('/api/availability', requireUser, async (req, res, next) => {
+  try {
+    const assetId = Number.parseInt(req.query.asset_id, 10);
+    const start = toSqlDateTime(String(req.query.start || ''));
+    const due = toSqlDateTime(String(req.query.due || ''));
+    const asset = Number.isInteger(assetId) ? await A.findById(assetId) : null;
+    if (!asset || asset.college !== req.session.user.college || !start) {
+      return res.status(400).json({ ok: false, error: 'Choose equipment and a valid start time.' });
+    }
+    const result = await R.availability(assetId, start, due);
+    res.json({ ok: true, ...result });
   } catch (e) { next(e); }
 });
 

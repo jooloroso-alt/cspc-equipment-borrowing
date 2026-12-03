@@ -33,7 +33,9 @@ async function listBookable(college) {
 }
 
 async function findById(id) {
-  const [rows] = await db.query('SELECT id, name, college, quantity, maintenance_qty, image FROM assets WHERE id = ?', [id]);
+  const [rows] = await db.query(
+    'SELECT id, name, asset_tag, college, category, quantity, maintenance_qty, image FROM assets WHERE id = ?',
+    [id]);
   return rows[0];
 }
 

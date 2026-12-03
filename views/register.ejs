@@ -1,127 +1,199 @@
-
 <%- include('partials/header') %>
 
 <section class="auth-page">
   <div class="auth-container register-container">
 
- 
+    <!-- LEFT SIDE: WELCOME SECTION -->
+    <div class="auth-welcome">
+      <div class="welcome-brand">
+        <img
+          src="/images/cspc-logo.png"
+          alt="CSPC Logo"
+          class="welcome-logo"
+          data-fallback
+        >
+        <div>
+          <h2>CSPC</h2>
+          <span>Equipment Borrowing System</span>
+        </div>
+      </div>
+
+      <div class="welcome-content">
+        <span class="welcome-tag">JOIN CSPC</span>
+
+        <h1>Create an Account.<br>Start Borrowing.</h1>
+
+        <p>
+          Register with your CSPC email to request campus
+          equipment for your academic activities, all in one
+          convenient place.
+        </p>
+
+        <div class="welcome-features">
+          <div class="welcome-feature">
+            <span class="feature-icon">01</span>
+            <div>
+              <h3>Register Your Details</h3>
+              <p>Complete the short form with your student information.</p>
+            </div>
+          </div>
+
+          <div class="welcome-feature">
+            <span class="feature-icon">02</span>
+            <div>
+              <h3>Verify Your Email</h3>
+              <p>Confirm your CSPC email to activate your account.</p>
+            </div>
+          </div>
+
+          <div class="welcome-feature">
+            <span class="feature-icon">03</span>
+            <div>
+              <h3>Reserve Equipment</h3>
+              <p>Browse available equipment and submit your requests.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="welcome-footer">
+        Camarines Sur Polytechnic Colleges
+      </div>
+    </div>
+
     <!-- RIGHT SIDE: REGISTRATION FORM -->
     <div class="auth-form-panel register-form-panel">
       <div class="auth-form-content register-form-content">
 
         <div class="login-heading">
           <span class="login-label">ACCOUNT REGISTRATION</span>
-          <h2>Create Account</h2>
-          <p>Fill in your details to get started.</p>
+          <h2>Create Your Account</h2>
+          <p>Fill in your details below to get started.</p>
         </div>
 
         <form method="post" action="/register">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
-          <div class="register-name-grid">
+          <div class="register-form-section">
+            <div class="register-form-section-title">Personal Information</div>
+
+            <div class="register-name-grid">
+              <div class="form-group">
+                <label for="first_name">First Name</label>
+                <input
+                  id="first_name"
+                  name="first_name"
+                  maxlength="60"
+                  placeholder="First name"
+                  required
+                  autofocus
+                  autocomplete="given-name"
+                  value="<%= oldForm.first_name || '' %>"
+                >
+              </div>
+
+              <div class="form-group">
+                <label for="middle_name">
+                  Middle Name <span class="muted">(Optional)</span>
+                </label>
+                <input
+                  id="middle_name"
+                  name="middle_name"
+                  maxlength="60"
+                  placeholder="Middle name"
+                  autocomplete="additional-name"
+                  value="<%= oldForm.middle_name || '' %>"
+                >
+              </div>
+
+              <div class="form-group full-width">
+                <label for="last_name">Last Name</label>
+                <input
+                  id="last_name"
+                  name="last_name"
+                  maxlength="60"
+                  placeholder="Last name"
+                  required
+                  autocomplete="family-name"
+                  value="<%= oldForm.last_name || '' %>"
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="register-form-section">
+            <div class="register-form-section-title">Account Details</div>
+
             <div class="form-group">
-              <label for="first_name">First Name</label>
-              <input
-                id="first_name"
-                name="first_name"
-                maxlength="60"
-                placeholder="First name"
-                required
-                autofocus
-                autocomplete="given-name"
-              >
+              <label for="college">College</label>
+              <select id="college" name="college" required>
+                <option value="">Choose your college...</option>
+                <% COLLEGES.forEach(c => { %>
+                  <option value="<%= c.code %>" <%= oldForm.college === c.code ? 'selected' : '' %>>
+                    <%= c.code %> - <%= c.name %>
+                  </option>
+                <% }) %>
+              </select>
             </div>
 
             <div class="form-group">
-              <label for="middle_name">
-                Middle Name <span class="muted">(Optional)</span>
-              </label>
+              <label for="email">CSPC Email Address</label>
               <input
-                id="middle_name"
-                name="middle_name"
-                maxlength="60"
-                placeholder="Middle name"
-                autocomplete="additional-name"
-              >
-            </div>
-
-            <div class="form-group full-width">
-              <label for="last_name">Last Name</label>
-              <input
-                id="last_name"
-                name="last_name"
-                maxlength="60"
-                placeholder="Last name"
+                id="email"
+                name="email"
+                type="email"
+                maxlength="160"
+                placeholder="@my.cspc.edu.ph"
                 required
-                autocomplete="family-name"
+                autocomplete="email"
+                value="<%= oldForm.email || '' %>"
               >
             </div>
           </div>
 
-          <div class="form-group">
-            <label for="college">College</label>
-            <select id="college" name="college" required>
-              <option value="">Choose your college...</option>
-              <% COLLEGES.forEach(c => { %>
-                <option value="<%= c.code %>">
-                  <%= c.code %> - <%= c.name %>
-                </option>
-              <% }) %>
-            </select>
-          </div>
+          <div class="register-form-section">
+            <div class="register-form-section-title">Account Security</div>
 
-          <div class="form-group">
-            <label for="email">CSPC Email Address</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              maxlength="160"
-              placeholder="@my.cspc.edu.ph"
-              required
-              autocomplete="email"
-            >
-          </div>
-
-          <div class="form-group">
-            <label for="password">Password</label>
-            <div class="password-wrapper">
-              <input
-                id="password"
-                name="password"
-                type="password"
-                minlength="10"
-                maxlength="72"
-                placeholder="10 to 72 characters"
-                required
-                autocomplete="new-password"
-              >
-              <button
-                type="button"
-                class="toggle-password"
-                data-password-toggle="password"
-              >Show</button>
+            <div class="form-group">
+              <label for="password">Password</label>
+              <div class="password-wrapper">
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  minlength="10"
+                  maxlength="72"
+                  placeholder="10 to 72 characters"
+                  required
+                  autocomplete="new-password"
+                >
+                <button
+                  type="button"
+                  class="toggle-password"
+                  data-password-toggle="password"
+                >Show</button>
+              </div>
             </div>
-          </div>
 
-          <div class="form-group">
-            <label for="confirm">Confirm Password</label>
-            <div class="password-wrapper">
-              <input
-                id="confirm"
-                name="confirm"
-                type="password"
-                minlength="10"
-                maxlength="72"
-                placeholder="Re-enter your password"
-                required
-                autocomplete="new-password"
-              >
-              <button
-                type="button"
-                class="toggle-password"
-                data-password-toggle="confirm"
-              >Show</button>
+            <div class="form-group">
+              <label for="confirm">Confirm Password</label>
+              <div class="password-wrapper">
+                <input
+                  id="confirm"
+                  name="confirm"
+                  type="password"
+                  minlength="10"
+                  maxlength="72"
+                  placeholder="Re-enter your password"
+                  required
+                  autocomplete="new-password"
+                >
+                <button
+                  type="button"
+                  class="toggle-password"
+                  data-password-toggle="confirm"
+                >Show</button>
+              </div>
             </div>
           </div>
 

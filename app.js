@@ -67,6 +67,8 @@ app.use((req, res, next) => {
   res.locals.currentUrl = req.originalUrl;
   res.locals.flash = req.session.flash || null;       // show once, then clear
   delete req.session.flash;
+  res.locals.oldForm = req.session.oldForm || {};     // values to refill a form after a failed POST
+  delete req.session.oldForm;
   res.locals.pendingCount = 0;
   Object.assign(res.locals, helpers);                 // fmtDateTime, ymd, statusLabel, ...
   if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString('hex');
@@ -89,12 +91,15 @@ app.use((req, res, next) => {
   next();
 });
 
-// ---- Signed-in extras: automatic check in/out + the admin bell badge ----
+// ---- Signed-in extras: automatic check in/out + the manager bell badge ----
 app.use(async (req, res, next) => {
   try {
     if (req.session.user) {
       await R.runAutomation();
-      if (req.session.user.role === 'admin') res.locals.pendingCount = await R.pendingCount();
+      if (helpers.isManager(req.session.user)) {
+        const college = helpers.isCollegeStaff(req.session.user) ? req.session.user.college : null;
+        res.locals.pendingCount = await R.pendingCount(college);
+      }
     }
     next();
   } catch (e) { next(e); }
@@ -107,6 +112,8 @@ app.use(require('./routes/equipment'));
 app.use(require('./routes/reservations'));
 app.use(require('./routes/booking'));
 app.use(require('./routes/assets'));
+app.use(require('./routes/activity'));
+app.use(require('./routes/staff'));
 
 // ---- 404 and generic error page (no stack traces shown to users) ----
 app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'Page not found.' }));
@@ -115,6 +122,15 @@ app.use((err, req, res, next) => {
   res.status(500).render('error', { title: 'Server error', message: 'Something went wrong. Please try again.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Equipment Borrowing running on port ${PORT}`);
-});
+// ---- Start: first make sure the database has all additive columns/tables ----
+const { run: runMigrations } = require('./migrate');
+const { start: startReminders } = require('./reminders');
+
+runMigrations()
+  .catch((err) => console.error('[migrate] failed (the app will still start):', err.message))
+  .finally(() => {
+    app.listen(PORT, () => {
+      console.log(`Equipment Borrowing running on port ${PORT}`);
+      startReminders();
+    });
+  });

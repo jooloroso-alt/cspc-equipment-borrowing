@@ -5,14 +5,16 @@
 
   <div class="modern-page-heading">
     <div>
-      <span class="eyebrow">ADMINISTRATION</span>
-      <h2>Equipment Inventory</h2>
-      <p>Manage equipment, update quantities, and upload equipment photos.</p>
+      <span class="eyebrow"><%= isCollegeStaff(user) ? user.college + ' STAFF' : 'ADMINISTRATION' %></span>
+      <h2><%= isCollegeStaff(user) ? user.college + ' Equipment' : 'Equipment Inventory' %></h2>
+      <p><%= isCollegeStaff(user)
+        ? 'Manage the equipment, quantities and photos for ' + user.college + '.'
+        : 'Manage equipment, update quantities, and upload equipment photos.' %></p>
     </div>
   </div>
 
   <!-- COLLEGE TABS -->
-  <nav class="modern-college-tabs" aria-label="Colleges">
+  <nav class="modern-college-tabs" aria-label="Colleges" <%= tabs.length <= 1 ? 'hidden' : '' %>>
     <% tabs.forEach(t => { %>
       <a class="modern-college-tab <%= t.code === current.code ? 'active' : '' %>"
          href="/assets?college=<%= t.code %>"
@@ -142,6 +144,7 @@
                     <button class="btn btn-small btn-ghost">Remove photo</button>
                   </form>
                 <% } %>
+
               </td>
 
               <td>
@@ -193,11 +196,13 @@
                     <button class="btn btn-small btn-outline">Save</button>
                   </form>
 
-                  <form method="post" action="/assets/<%= a.id %>/delete"
-                        data-confirm="Delete this asset?">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button class="btn btn-small btn-danger">Delete</button>
-                  </form>
+                  <% if (isSuperAdmin(user)) { %>
+                    <form method="post" action="/assets/<%= a.id %>/delete"
+                          data-confirm="Delete this asset?">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button class="btn btn-small btn-danger">Delete</button>
+                    </form>
+                  <% } %>
                 </div>
               </td>
             </tr>

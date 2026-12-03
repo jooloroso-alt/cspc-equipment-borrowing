@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %> · CSPC Equipment Borrowing</title>
   <link rel="icon" href="/images/cspc-logo.png">
+  <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -40,7 +41,7 @@
         <span>Dashboard</span>
       </a>
 
-      <% if (user.role !== 'admin') { %>
+      <% if (!isManager(user)) { %>
         <a href="/equipment"
            class="<%= currentPath.startsWith('/equipment') ? 'active' : '' %>">
           <span class="sidebar-icon">▦</span>
@@ -52,12 +53,12 @@
          class="<%= currentPath.startsWith('/reservations') ? 'active' : '' %>">
         <span class="sidebar-icon">▤</span>
         <span>Reservations</span>
-        <% if (user.role === 'admin' && pendingCount > 0) { %>
+        <% if (isManager(user) && pendingCount > 0) { %>
           <span class="sidebar-badge"><%= pendingCount %></span>
         <% } %>
       </a>
 
-      <% if (user.role !== 'admin') { %>
+      <% if (!isManager(user)) { %>
         <a href="/booking"
            class="<%= currentPath.startsWith('/booking') ? 'active' : '' %>">
           <span class="sidebar-icon">▣</span>
@@ -69,6 +70,18 @@
           <span class="sidebar-icon">▧</span>
           <span>Assets</span>
         </a>
+        <% if (isSuperAdmin(user)) { %>
+          <a href="/activity"
+             class="<%= currentPath.startsWith('/activity') ? 'active' : '' %>">
+            <span class="sidebar-icon">≡</span>
+            <span>Activity Log</span>
+          </a>
+          <a href="/staff"
+             class="<%= currentPath.startsWith('/staff') ? 'active' : '' %>">
+            <span class="sidebar-icon">♟</span>
+            <span>Staff Accounts</span>
+          </a>
+        <% } %>
       <% } %>
 
     </nav>
@@ -80,9 +93,13 @@
         </div>
         <div class="sidebar-user-info">
           <strong><%= user.name %></strong>
-          <small><%= user.role === 'admin' ? 'Administrator' : user.college %></small>
+          <small><%= isSuperAdmin(user) ? 'Administrator' : isCollegeStaff(user) ? user.college + ' Staff' : user.college %></small>
         </div>
       </div>
+
+      <a href="/account" class="sidebar-account-link">
+        <span>⚙</span> My Account
+      </a>
 
       <form method="post" action="/logout" class="sidebar-logout-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -100,14 +117,22 @@
     <header class="app-topbar">
       <div class="topbar-heading">
         <span class="topbar-role">
-          <%= user.role === 'admin' ? 'ADMINISTRATOR PORTAL' : 'STUDENT PORTAL' %>
+          <%= isSuperAdmin(user) ? 'ADMINISTRATOR PORTAL'
+            : isCollegeStaff(user) ? user.college + ' STAFF PORTAL'
+            : 'STUDENT PORTAL' %>
         </span>
         <h1><%= title %></h1>
       </div>
 
       <div class="topbar-actions">
 
-        <% if (user.role === 'admin') { %>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false">
+          <span class="tt-system">System</span>
+          <span class="tt-light">Light</span>
+          <span class="tt-dark">Dark</span>
+        </button>
+
+        <% if (isManager(user)) { %>
           <a class="topbar-notification"
              href="/reservations?status=in_approval"
              aria-label="<%= pendingCount %> reservations waiting for approval">
@@ -125,7 +150,7 @@
           </div>
           <div>
             <strong><%= user.name %></strong>
-            <small><%= user.role === 'admin' ? 'Admin' : user.college %></small>
+            <small><%= isSuperAdmin(user) ? 'Admin' : isCollegeStaff(user) ? user.college + ' Staff' : user.college %></small>
           </div>
         </div>
 

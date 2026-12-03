@@ -5,27 +5,27 @@
     <p>CSPC EQUIPMENT BORROWING SYSTEM</p>
     <h2>Welcome, <%= user.name %>!</h2>
     <span>
-      <%= user.role === 'admin'
+      <%= isManager(user)
         ? 'Here is your equipment management overview.'
         : 'Here is your borrowing activity overview.' %>
     </span>
   </div>
-  <span class="dashboard-role"><%= user.role === 'admin' ? 'ADMINISTRATOR' : 'STUDENT' %></span>
+  <span class="dashboard-role"><%= isSuperAdmin(user) ? 'ADMINISTRATOR' : isCollegeStaff(user) ? user.college + ' STAFF' : 'STUDENT' %></span>
 </section>
 
 <div class="dashboard-grid">
   <article class="dashboard-card">
-    <span>Total Equipment Types</span>
+    <span><%= isSuperAdmin(user) ? 'Total Equipment Types' : 'Equipment Types in My College' %></span>
     <h2><%= assets.total_assets %></h2>
-    <small>Registered equipment records</small>
+    <small><%= isSuperAdmin(user) ? 'Registered equipment records' : 'Only ' + user.college + ' equipment' %></small>
   </article>
   <article class="dashboard-card">
-    <span>Total Equipment Units</span>
+    <span><%= isSuperAdmin(user) ? 'Total Equipment Units' : 'Equipment Units in My College' %></span>
     <h2><%= assets.total_units %></h2>
-    <small>Across all colleges</small>
+    <small><%= isSuperAdmin(user) ? 'Across all colleges' : 'Owned by ' + user.college %></small>
   </article>
   <article class="dashboard-card">
-    <span><%= user.role === 'admin' ? 'Total Reservations' : 'My Reservations' %></span>
+    <span><%= isSuperAdmin(user) ? 'Total Reservations' : isCollegeStaff(user) ? user.college + ' Reservations' : 'My Reservations' %></span>
     <h2><%= reservationStats.total %></h2>
     <small>All reservation statuses</small>
   </article>
@@ -35,8 +35,8 @@
     <small>Waiting for approval</small>
   </article>
   <article class="dashboard-card">
-    <span><%= user.role === 'admin' ? 'Units Currently Borrowed' : 'My Borrowed Reservations' %></span>
-    <h2><%= user.role === 'admin' ? reservationStats.borrowed_units : reservationStats.checked_out %></h2>
+    <span><%= isSuperAdmin(user) ? 'Units Currently Borrowed' : isCollegeStaff(user) ? 'Units Borrowed in My College' : 'My Borrowed Reservations' %></span>
+    <h2><%= isManager(user) ? reservationStats.borrowed_units : reservationStats.checked_out %></h2>
     <small>Currently checked out</small>
   </article>
   <article class="dashboard-card">
@@ -47,15 +47,219 @@
 </div>
 
 <div class="dashboard-actions">
-  <% if (user.role === 'admin') { %>
+  <% if (isManager(user)) { %>
     <a href="/reservations" class="btn btn-primary">Manage Reservations</a>
     <a href="/reservations?status=overdue" class="btn btn-secondary">View Overdue</a>
     <a href="/assets" class="btn btn-secondary">Manage Equipment</a>
+    <% if (isSuperAdmin(user)) { %>
+      <a href="/activity" class="btn btn-secondary">Activity Log</a>
+      <a href="/staff" class="btn btn-secondary">Staff Accounts</a>
+    <% } %>
   <% } else { %>
     <a href="/equipment" class="btn btn-primary">Browse Equipment</a>
     <a href="/booking" class="btn btn-secondary">Book Equipment</a>
     <a href="/reservations" class="btn btn-secondary">My Reservations</a>
   <% } %>
 </div>
+
+<% if (isManager(user)) { %>
+
+  <div class="dashboard-columns">
+    <section class="dashboard-panel">
+      <div class="dashboard-panel-head">
+        <div><h3>Waiting for approval</h3><p class="muted">Oldest requests first.</p></div>
+        <a href="/reservations?status=in_approval" class="link">View all</a>
+      </div>
+      <% if (!pendingList.length) { %>
+        <p class="muted empty-note">No pending requests. Nice work.</p>
+      <% } else { %>
+        <div class="dashboard-list">
+          <% pendingList.forEach(r => { %>
+            <a href="/reservations/<%= r.id %>" class="dashboard-list-row">
+              <div>
+                <strong><%= r.asset_name %></strong>
+                <small><%= r.requested_by %> · <%= r.qty %> unit<%= r.qty === 1 ? '' : 's' %></small>
+              </div>
+              <span><%= fmtDateTime(r.start_date) %></span>
+            </a>
+          <% }) %>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="dashboard-panel">
+      <div class="dashboard-panel-head">
+        <div><h3>Overdue</h3><p class="muted">Past their due date.</p></div>
+        <a href="/reservations?status=overdue" class="link">View all</a>
+      </div>
+      <% if (!overdueList.length) { %>
+        <p class="muted empty-note">Nothing is overdue.</p>
+      <% } else { %>
+        <div class="dashboard-list">
+          <% overdueList.forEach(r => { %>
+            <a href="/reservations/<%= r.id %>" class="dashboard-list-row danger-row">
+              <div>
+                <strong><%= r.asset_name %></strong>
+                <small><%= r.requested_by %> · due <%= fmtDateTime(r.due_date) %></small>
+              </div>
+              <span class="overdue">Overdue</span>
+            </a>
+          <% }) %>
+        </div>
+      <% } %>
+    </section>
+  </div>
+
+  <section class="dashboard-panel">
+    <div class="dashboard-panel-head">
+      <div><h3>Requests in the last six months</h3><p class="muted">Total requests and returned units.</p></div>
+    </div>
+    <div class="trend-chart" role="img" aria-label="Monthly reservation trend">
+      <% trend.forEach(t => { %>
+        <div class="trend-col">
+          <span class="trend-value"><%= t.total %></span>
+          <div class="trend-bar" style="--bar-height: <%= Math.round((t.total / trendMax) * 100) %>%">
+            <span style="height: <%= Math.round((t.returned / Math.max(1, t.total)) * 100) %>%"></span>
+          </div>
+          <small><%= t.label %></small>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="dashboard-panel">
+    <div class="dashboard-panel-head">
+      <div>
+        <h3><%= isCollegeStaff(user) ? user.college + ' waitlist' : 'Waitlist' %></h3>
+        <p class="muted">Students waiting for equipment that is fully booked.</p>
+      </div>
+    </div>
+    <% if (!waitlist.length) { %>
+      <p class="muted empty-note">No students are waiting right now.</p>
+    <% } else { %>
+      <div class="modern-table-wrap">
+        <table class="table compact-table">
+          <thead><tr><th>Student</th><th>Equipment</th><th>College</th><th>Units</th><th>Wanted from</th></tr></thead>
+          <tbody>
+            <% waitlist.forEach(w => { %>
+              <tr>
+                <td><%= w.requested_by %></td>
+                <td><%= w.asset_name %> <small class="muted"><%= w.asset_tag %></small></td>
+                <td><span class="college-tag college-<%= w.college %>"><%= w.college %></span></td>
+                <td><%= w.qty %></td>
+                <td><%= w.start_date ? fmtDateTime(w.start_date) : 'Any time' %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <div class="dashboard-columns">
+    <section class="dashboard-panel">
+      <div class="dashboard-panel-head">
+        <div><h3><%= isCollegeStaff(user) ? 'Equipment in ' + user.college : 'Equipment by college' %></h3><p class="muted">Units and current loans.</p></div>
+        <a href="/assets" class="link">Inventory</a>
+      </div>
+      <div class="modern-table-wrap">
+        <table class="table compact-table">
+          <thead><tr><th>College</th><th>Types</th><th>Units</th><th>Maintenance</th><th>Borrowed</th></tr></thead>
+          <tbody>
+            <% colleges.forEach(c => { %>
+              <tr>
+                <td><span class="college-tag college-<%= c.college %>"><%= c.college %></span></td>
+                <td><%= c.item_types %></td>
+                <td><%= c.units %></td>
+                <td><%= c.maintenance %></td>
+                <td><%= c.borrowed %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <% if (isSuperAdmin(user)) { %>
+      <section class="dashboard-panel">
+        <div class="dashboard-panel-head">
+          <div><h3>Recent activity</h3><p class="muted">Who changed what.</p></div>
+          <a href="/activity" class="link">Full log</a>
+        </div>
+        <% if (!recentActivity.length) { %>
+          <p class="muted empty-note">No activity recorded yet.</p>
+        <% } else { %>
+          <ul class="activity-feed">
+            <% recentActivity.forEach(a => { %>
+              <li>
+                <span class="activity-dot"></span>
+                <div>
+                  <strong><%= a.actor_name || 'System' %></strong>
+                  <span><%= a.action.replace(/_/g, ' ') %></span>
+                  <% if (a.detail) { %><small class="muted"><%= a.detail %></small><% } %>
+                  <small class="muted"><%= fmtDateTime(a.created_at) %></small>
+                </div>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+    <% } %>
+  </div>
+
+<% } else { %>
+
+  <div class="dashboard-columns">
+    <section class="dashboard-panel">
+      <div class="dashboard-panel-head">
+        <div><h3>Upcoming requests</h3><p class="muted">Your open reservations.</p></div>
+        <a href="/reservations" class="link">View all</a>
+      </div>
+      <% if (!upcoming.length) { %>
+        <p class="muted empty-note">No open requests. Browse the equipment catalog to get started.</p>
+      <% } else { %>
+        <div class="dashboard-list">
+          <% upcoming.forEach(r => { %>
+            <a href="/reservations/<%= r.id %>" class="dashboard-list-row">
+              <div>
+                <strong><%= r.asset_name %></strong>
+                <small><%= r.asset_tag %> · <%= r.qty %> unit<%= r.qty === 1 ? '' : 's' %></small>
+              </div>
+              <div class="align-right">
+                <span class="pill pill-<%= r.status %>"><%= statusLabel(r.status) %></span>
+                <small><%= fmtDateTime(r.start_date) %></small>
+              </div>
+            </a>
+          <% }) %>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="dashboard-panel">
+      <div class="dashboard-panel-head">
+        <div><h3>Your waitlist</h3><p class="muted">We e-mail you when equipment is free.</p></div>
+        <a href="/booking" class="link">Book equipment</a>
+      </div>
+      <% if (!waitlist.length) { %>
+        <p class="muted empty-note">You are not waiting for any equipment.</p>
+      <% } else { %>
+        <div class="dashboard-list">
+          <% waitlist.forEach(w => { %>
+            <div class="dashboard-list-row">
+              <div>
+                <strong><%= w.asset_name %></strong>
+                <small><%= w.asset_tag %> · <%= w.qty %> unit<%= w.qty === 1 ? '' : 's' %></small>
+              </div>
+              <span class="pill <%= w.notified ? 'pill-approved' : 'pill-in_approval' %>">
+                <%= w.notified ? 'Available' : 'Waiting' %>
+              </span>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+    </section>
+  </div>
+
+<% } %>
 
 <%- include('partials/footer') %>

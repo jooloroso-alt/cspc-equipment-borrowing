@@ -1,0 +1,98 @@
+<%- include('partials/header') %>
+
+<section class="auth-page">
+  <div class="auth-container">
+
+    <!-- LEFT SIDE: WELCOME SECTION -->
+    <div class="auth-welcome">
+      <div class="welcome-brand">
+        <img src="/images/cspc-logo.png" alt="CSPC Logo" class="welcome-logo" data-fallback>
+        <div>
+          <h2>CSPC</h2>
+          <span>Equipment Borrowing System</span>
+        </div>
+      </div>
+
+      <div class="welcome-content">
+        <span class="welcome-tag">ACCOUNT SECURITY</span>
+        <h1>Choose a New<br>Password.</h1>
+        <p>
+          Pick something you have not used before. A strong password
+          keeps your reservations and account safe.
+        </p>
+
+        <div class="welcome-features">
+          <div class="welcome-feature">
+            <span class="feature-icon">01</span>
+            <div>
+              <h3>At Least 10 Characters</h3>
+              <p>Longer passwords are harder to guess.</p>
+            </div>
+          </div>
+          <div class="welcome-feature">
+            <span class="feature-icon">02</span>
+            <div>
+              <h3>Mix Letters and Numbers</h3>
+              <p>Add symbols for extra strength.</p>
+            </div>
+          </div>
+          <div class="welcome-feature">
+            <span class="feature-icon">03</span>
+            <div>
+              <h3>Keep It Private</h3>
+              <p>Do not share your password with anyone.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="welcome-footer">Camarines Sur Polytechnic Colleges</div>
+    </div>
+
+    <!-- RIGHT SIDE: FORM -->
+    <div class="auth-form-panel">
+      <div class="auth-form-content">
+        <div class="login-heading">
+          <span class="login-label">PASSWORD RESET</span>
+          <h2>Set New Password</h2>
+          <p>Enter and confirm your new password below.</p>
+        </div>
+
+        <form method="post" action="/reset-password/<%= token %>">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+          <div class="form-group">
+            <label for="password">New Password</label>
+            <div class="password-wrapper">
+              <input id="password" name="password" type="password" minlength="10"
+                     maxlength="72" placeholder="10 to 72 characters" required
+                     autofocus autocomplete="new-password">
+              <button type="button" class="toggle-password" data-password-toggle="password">Show</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="confirm">Confirm New Password</label>
+            <div class="password-wrapper">
+              <input id="confirm" name="confirm" type="password" minlength="10"
+                     maxlength="72" placeholder="Re-enter your password" required
+                     autocomplete="new-password">
+              <button type="button" class="toggle-password" data-password-toggle="confirm">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block login-button">
+            Save New Password
+          </button>
+        </form>
+
+        <div class="login-links">
+          <p><a href="/login">Back to log in</a></p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<%- include('partials/footer') %>

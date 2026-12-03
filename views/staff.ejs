@@ -1,0 +1,129 @@
+<%- include('partials/header', { title: 'Staff Accounts' }) %>
+
+<div class="modern-page">
+  <div class="modern-page-heading">
+    <div>
+      <span class="eyebrow">ADMINISTRATION</span>
+      <h2>College Staff Accounts</h2>
+      <p>Create one account per staff member. Each account can only manage its own college's equipment, reservations and activity.</p>
+    </div>
+    <a href="/dashboard" class="btn btn-outline">Back to dashboard</a>
+  </div>
+
+  <details class="modern-add-box" <%= staff.length ? '' : 'open' %>>
+    <summary>
+      <span class="add-icon">+</span>
+      <span>
+        <strong>Add College Staff</strong>
+        <small>They will see only the college you choose</small>
+      </span>
+      <span class="add-arrow">⌄</span>
+    </summary>
+
+    <form method="post" action="/staff" class="modern-add-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+      <div>
+        <label for="staff_name">Full Name</label>
+        <input id="staff_name" name="full_name" maxlength="120" required
+               value="<%= oldForm.full_name || '' %>" placeholder="e.g. Maria Santos">
+      </div>
+
+      <div>
+        <label for="staff_email">Official Email</label>
+        <input id="staff_email" name="email" type="email" maxlength="160" required
+               value="<%= oldForm.email || '' %>" placeholder="name@cspc.edu.ph">
+      </div>
+
+      <div>
+        <label for="staff_college">College</label>
+        <select id="staff_college" name="college" required>
+          <option value="">Choose a college</option>
+          <% COLLEGES.forEach(c => { %>
+            <option value="<%= c.code %>" <%= oldForm.college === c.code ? 'selected' : '' %>>
+              <%= c.code %> — <%= c.name %>
+            </option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div>
+        <label for="staff_password">Temporary Password</label>
+        <input id="staff_password" name="password" type="password" minlength="10"
+               maxlength="72" required autocomplete="new-password" placeholder="10 to 72 characters">
+      </div>
+
+      <div>
+        <label for="staff_confirm">Confirm Password</label>
+        <input id="staff_confirm" name="confirm" type="password" minlength="10"
+               maxlength="72" required autocomplete="new-password" placeholder="Re-enter password">
+      </div>
+
+      <div class="modern-add-submit">
+        <button class="btn btn-primary">+ Create Staff Account</button>
+      </div>
+
+      <p class="modern-add-note">Give the temporary password to the staff member, then ask them to change it on their Account page.</p>
+    </form>
+  </details>
+
+  <section class="modern-inventory-section">
+    <div class="modern-section-heading">
+      <div>
+        <h3>Staff List</h3>
+        <p>Every account below is limited to the college shown.</p>
+      </div>
+      <span class="modern-count"><%= staff.length %> account<%= staff.length === 1 ? '' : 's' %></span>
+    </div>
+
+    <div class="modern-table-wrap">
+      <table class="table modern-inventory-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>College</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (!staff.length) { %>
+            <tr><td colspan="5" class="empty">No College Staff accounts yet. Add the first one above.</td></tr>
+          <% } %>
+
+          <% staff.forEach(s => { %>
+            <tr>
+              <td><strong><%= s.full_name %></strong></td>
+              <td><%= s.email %></td>
+              <td><span class="college-tag college-<%= s.college %>"><%= s.college %></span></td>
+              <td><%= fmtDateTime(s.created_at) %></td>
+              <td>
+                <div class="modern-actions">
+                  <form method="post" action="/staff/<%= s.id %>/password" class="staff-password-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input name="password" type="password" minlength="10" maxlength="72"
+                           required autocomplete="new-password" placeholder="New password"
+                           aria-label="New password for <%= s.full_name %>">
+                    <input name="confirm" type="password" minlength="10" maxlength="72"
+                           required autocomplete="new-password" placeholder="Confirm"
+                           aria-label="Confirm new password for <%= s.full_name %>">
+                    <button class="btn btn-small btn-outline">Reset</button>
+                  </form>
+
+                  <form method="post" action="/staff/<%= s.id %>/delete"
+                        data-confirm="Remove this staff account?">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="btn btn-small btn-danger">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<%- include('partials/footer') %>
