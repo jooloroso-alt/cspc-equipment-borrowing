@@ -13,12 +13,14 @@
 
 <a class="skip" href="#main">Skip to content</a>
 
-<% if (user) { %>
+<% if (typeof user !== 'undefined' && user) { %>
 
 <div class="app-layout">
 
+  <button type="button" class="sidebar-scrim" data-nav-close aria-label="Close menu" hidden></button>
+
   <!-- SIDEBAR -->
-  <aside class="app-sidebar">
+  <aside class="app-sidebar" id="app-sidebar">
 
     <a class="sidebar-brand"
        href="/dashboard">
@@ -115,13 +117,19 @@
   <div class="app-main">
 
     <header class="app-topbar">
-      <div class="topbar-heading">
-        <span class="topbar-role">
-          <%= isSuperAdmin(user) ? 'ADMINISTRATOR PORTAL'
-            : isCollegeStaff(user) ? user.college + ' STAFF PORTAL'
-            : 'STUDENT PORTAL' %>
-        </span>
-        <h1><%= title %></h1>
+      <div class="topbar-left">
+        <button type="button" class="mobile-nav-toggle" data-nav-toggle
+                aria-controls="app-sidebar" aria-expanded="false" aria-label="Open menu">
+          <span></span><span></span><span></span>
+        </button>
+        <div class="topbar-heading">
+          <span class="topbar-role">
+            <%= isSuperAdmin(user) ? 'ADMINISTRATOR PORTAL'
+              : isCollegeStaff(user) ? user.college + ' STAFF PORTAL'
+              : 'STUDENT PORTAL' %>
+          </span>
+          <h1><%= title %></h1>
+        </div>
       </div>
 
       <div class="topbar-actions">
@@ -165,7 +173,7 @@
 
 <% } %>
 
-<% if (flash) { %>
+<% if (typeof flash !== 'undefined' && flash) { %>
   <div class="flash flash-<%= flash.type %>" role="status">
     <%= flash.text %>
   </div>

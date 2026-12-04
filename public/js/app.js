@@ -1,6 +1,26 @@
 // app.js (browser) - small behaviours. No inline scripts, because the
 // Content-Security-Policy only allows scripts loaded from our own files.
 
+// 0. Mobile navigation: slide the sidebar in from the left, close it after a link tap.
+const navToggle = document.querySelector('[data-nav-toggle]');
+const nav = document.getElementById('app-sidebar');
+const navScrim = document.querySelector('[data-nav-close]');
+function setNav(open) {
+  if (!nav || !navToggle) return;
+  nav.classList.toggle('is-open', open);
+  document.body.classList.toggle('nav-open', open);
+  navToggle.setAttribute('aria-expanded', String(open));
+  navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  if (navScrim) navScrim.hidden = !open;
+}
+if (navToggle) navToggle.addEventListener('click', () => setNav(!nav.classList.contains('is-open')));
+if (navScrim) navScrim.addEventListener('click', () => setNav(false));
+if (nav) nav.addEventListener('click', (e) => {
+  if (e.target.closest('a')) setNav(false);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setNav(false); });
+window.addEventListener('resize', () => { if (window.innerWidth > 760) setNav(false); });
+
 // 1. Selects marked data-autosubmit submit their form when changed
 document.querySelectorAll('[data-autosubmit]').forEach((el) =>
   el.addEventListener('change', () => el.form.submit()));
