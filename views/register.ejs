@@ -1,67 +1,9 @@
 <%- include('partials/header') %>
 
 <section class="auth-page">
-  <div class="auth-container register-container">
+  <div class="auth-container register-container auth-single">
 
-    <!-- LEFT SIDE: WELCOME SECTION -->
-    <div class="auth-welcome">
-      <div class="welcome-brand">
-        <img
-          src="/images/cspc-logo.png"
-          alt="CSPC Logo"
-          class="welcome-logo"
-          data-fallback
-        >
-        <div>
-          <h2>CSPC</h2>
-          <span>Equipment Borrowing System</span>
-        </div>
-      </div>
-
-      <div class="welcome-content">
-        <span class="welcome-tag">JOIN CSPC</span>
-
-        <h1>Create an Account.<br>Start Borrowing.</h1>
-
-        <p>
-          Register with your CSPC email to request campus
-          equipment for your academic activities, all in one
-          convenient place.
-        </p>
-
-        <div class="welcome-features">
-          <div class="welcome-feature">
-            <span class="feature-icon">01</span>
-            <div>
-              <h3>Register Your Details</h3>
-              <p>Complete the short form with your student information.</p>
-            </div>
-          </div>
-
-          <div class="welcome-feature">
-            <span class="feature-icon">02</span>
-            <div>
-              <h3>Verify Your Email</h3>
-              <p>Confirm your CSPC email to activate your account.</p>
-            </div>
-          </div>
-
-          <div class="welcome-feature">
-            <span class="feature-icon">03</span>
-            <div>
-              <h3>Reserve Equipment</h3>
-              <p>Browse available equipment and submit your requests.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="welcome-footer">
-        Camarines Sur Polytechnic Colleges
-      </div>
-    </div>
-
-    <!-- RIGHT SIDE: REGISTRATION FORM -->
+    <!-- REGISTRATION FORM -->
     <div class="auth-form-panel register-form-panel">
       <div class="auth-form-content register-form-content">
 
@@ -127,7 +69,7 @@
             <div class="form-group">
               <label for="college">College</label>
               <select id="college" name="college" required>
-                <option value="">Choose your college...</option>
+                <option value="">Choose your department...</option>
                 <% COLLEGES.forEach(c => { %>
                   <option value="<%= c.code %>" <%= oldForm.college === c.code ? 'selected' : '' %>>
                     <%= c.code %> - <%= c.name %>

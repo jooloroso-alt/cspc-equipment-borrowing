@@ -819,6 +819,46 @@ body:has(.auth-page) #main.auth-wrap {
     }
 }
 
+/* ==========================================
+   SINGLE-PANEL AUTH PAGES (REGISTER / FORGOT)
+   ========================================== */
+
+.auth-container.auth-single {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(580px, calc(100% - 40px));
+    min-height: 0;
+    margin: 40px auto !important;
+}
+
+.auth-container.auth-single .auth-form-panel,
+.auth-container.auth-single .register-form-panel {
+    min-height: 0;
+    padding: clamp(30px, 6vw, 56px);
+}
+
+.auth-container.auth-single .register-form-panel {
+    align-items: stretch;
+    overflow-y: visible;
+}
+
+.auth-container.auth-single .auth-form-content {
+    max-width: 470px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+@media (max-width: 650px) {
+    .auth-container.auth-single {
+        width: calc(100% - 20px);
+        margin: 10px auto !important;
+    }
+
+    .auth-container.auth-single .auth-form-panel,
+    .auth-container.auth-single .register-form-panel {
+        padding: 32px 22px;
+    }
+}
+
 .password-wrapper {
     position: relative;
     width: 100%;
