@@ -218,7 +218,18 @@ body:has(.auth-card) { background: linear-gradient(180deg, var(--auth-top) 0%, v
 .college-banner { color: #fff; border-radius: var(--radius); padding: 16px 20px; margin-bottom: 14px; border-bottom: 4px solid var(--accent); }
 .college-banner h2 { margin: 0; font-size: 22px; } .college-banner p { margin: 4px 0 0; }
 .college-CCS { background: #f3db03; } .college-CEA { background: #585656; } .college-CHS { background: #7f04b8; }
-.college-CAS { background: #d408b9; } .college-CTHBM { background: #0ba012; } .college-CTDE { background: #0c30cf; }
+.college-CAS { background: #dc2626; } .college-CTHBM { background: #16a34a; } .college-CTDE { background: #0c30cf; }
+/* College accent (bottom strip only) for hero/banner boxes */
+.dashboard-hero.college-banner,
+.modern-college-banner { border-bottom: 5px solid var(--accent); }
+.dashboard-hero.college-CCS, .modern-college-banner.college-CCS, .college-banner.college-CCS { border-bottom-color: #f3db03; }
+.dashboard-hero.college-CEA, .modern-college-banner.college-CEA, .college-banner.college-CEA { border-bottom-color: #7a7a7a; }
+.dashboard-hero.college-CHS, .modern-college-banner.college-CHS, .college-banner.college-CHS { border-bottom-color: #7f04b8; }
+.dashboard-hero.college-CAS, .modern-college-banner.college-CAS, .college-banner.college-CAS { border-bottom-color: #dc2626; }
+.dashboard-hero.college-CTHBM, .modern-college-banner.college-CTHBM, .college-banner.college-CTHBM { border-bottom-color: #16a34a; }
+.dashboard-hero.college-CTDE, .modern-college-banner.college-CTDE, .college-banner.college-CTDE { border-bottom-color: #2563eb; }
+/* keep college tags readable (CCS yellow needs dark text) */
+.college-tag.college-CCS { color: #2f2a00; }
 .college-tag { display: inline-block; color: #fff; font-weight: 700; font-size: 11.5px; padding: 2px 9px; border-radius: 6px; }
 .equip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 .equip-card { background: var(--card); border: 1.5px solid var(--line-strong); border-radius: var(--radius); overflow: hidden;

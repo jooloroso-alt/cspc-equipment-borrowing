@@ -15,7 +15,9 @@ const db = mysql.createPool({
     database: process.env.DB_NAME,
     ssl: ssl,
     waitForConnections: true,
-    connectionLimit: 5
+    connectionLimit: 5,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000
 });
 
 module.exports = { db };
