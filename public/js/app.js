@@ -30,7 +30,7 @@ document.querySelectorAll('form[data-confirm]').forEach((form) =>
   form.addEventListener('submit', (e) => { if (!confirm(form.dataset.confirm)) e.preventDefault(); }));
 
 
-// 3. Kebab (Ã¢â€¹Â®) menus: open one, close the others
+// 3. Kebab (...) menus: open one, close the others
 const closeMenus = () => document.querySelectorAll('.menu-list').forEach((m) => {
   m.hidden = true;
   const b = m.parentElement.querySelector('.kebab');
@@ -153,7 +153,7 @@ document.querySelectorAll('form[method="post"]').forEach((form) => {
       btn.disabled = true;
       btn.classList.add('is-busy');
       if (!btn.dataset.originalText) btn.dataset.originalText = btn.textContent;
-      btn.textContent = btn.dataset.busyText || 'WorkingÃ¢â‚¬Â¦';
+      btn.textContent = btn.dataset.busyText || 'Working...';
     }
   });
 });
