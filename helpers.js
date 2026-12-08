@@ -66,6 +66,15 @@ const roleLabel = (role) => ({ user: 'Student', admin: 'Administrator', staff: '
 const actorRoleLabel = (role, college) =>
   role === 'admin' && college ? `College Staff (${college})` : roleLabel(role);
 
+function actionClass(action) {
+  const a = String(action || '');
+  if (['login', 'approve', 'return', 'checkout', 'booking_create', 'asset_create', 'staff_create', 'waitlist_join'].includes(a)) return 'action-good';
+  if (['logout', 'asset_update'].includes(a)) return 'action-info';
+  if (['password_change', 'password_reset', 'staff_password_reset'].includes(a)) return 'action-warn';
+  if (['decline', 'cancel', 'delete', 'asset_delete', 'staff_delete'].includes(a)) return 'action-danger';
+  return 'action-neutral';
+}
+
 module.exports = { expectedStudentEmail, lettersOnly, STUDENT_EMAIL_DOMAIN, COLLEGES, COLLEGE_CODES,
                    statusLabel, ymd, fmtDateTime, fmtTime, toInputValue, toSqlDateTime,
-                   isSuperAdmin, isCollegeStaff, isManager, roleLabel, actorRoleLabel };
+                   isSuperAdmin, isCollegeStaff, isManager, roleLabel, actorRoleLabel, actionClass };

@@ -91,15 +91,12 @@ app.use((req, res, next) => {
   next();
 });
 
-// ---- Signed-in extras: automatic check in/out + the manager bell badge ----
+// ---- Signed-in extras: the manager bell badge ----
 app.use(async (req, res, next) => {
   try {
-    if (req.session.user) {
-      await R.runAutomation();
-      if (helpers.isManager(req.session.user)) {
-        const college = helpers.isCollegeStaff(req.session.user) ? req.session.user.college : null;
-        res.locals.pendingCount = await R.pendingCount(college);
-      }
+    if (req.session.user && helpers.isManager(req.session.user)) {
+      const college = helpers.isCollegeStaff(req.session.user) ? req.session.user.college : null;
+      res.locals.pendingCount = await R.pendingCount(college);
     }
     next();
   } catch (e) { next(e); }

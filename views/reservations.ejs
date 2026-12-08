@@ -29,9 +29,11 @@
           Browse Equipment →
         </a>
       <% } %>
-      <a href="/reservations/export.csv<%= qs({ page: null }) %>" class="btn btn-outline">
-        Export CSV
-      </a>
+      <% if (isManager(user)) { %>
+        <a href="/reservations/export.csv<%= qs({ page: null }) %>" class="btn btn-outline">
+          Export CSV
+        </a>
+      <% } %>
     </div>
   </div>
 

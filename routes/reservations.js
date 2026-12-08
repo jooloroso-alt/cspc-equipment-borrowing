@@ -4,7 +4,7 @@ const R = require('../models/reservationModel');
 const activity = require('../models/activityModel');
 const waitlist = require('../models/waitlistModel');
 const { sendReservationNotice, sendWaitlistEmail } = require('../mailer');
-const { requireLogin, flash } = require('../middleware/auth');
+const { requireLogin, requireManager, flash } = require('../middleware/auth');
 const { isSuperAdmin, isCollegeStaff, isManager } = require('../helpers');
 
 const router = express.Router();
@@ -64,7 +64,7 @@ function csvCell(value) {
   return '"' + s.replace(/"/g, '""') + '"';
 }
 
-router.get('/reservations/export.csv', requireLogin, async (req, res, next) => {
+router.get('/reservations/export.csv', requireManager, async (req, res, next) => {
   try {
     const me = req.session.user;
     const superAdmin = isSuperAdmin(me);
@@ -93,7 +93,7 @@ router.get('/reservations/export.csv', requireLogin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// ----- Detail / printable slip / calendar export -----
+// ----- Detail / printable slip -----
 router.get('/reservations/:id', requireLogin, async (req, res, next) => {
   try {
     const id = Number.parseInt(req.params.id, 10);
@@ -113,46 +113,9 @@ router.get('/reservations/:id/slip', requireLogin, async (req, res, next) => {
     if (!row || !canSee(req.session.user, row)) {
       return res.status(404).render('error', { title: 'Not found', message: 'Reservation not found.' });
     }
-    res.render('reservation-slip', { title: `Slip ${ref(row.id)}`, r: row, ref, layout: false });
+    res.render('reservation-slip', { title: `Slip `, r: row, ref, layout: false });
   } catch (e) { next(e); }
 });
-
-function icsDate(value) {
-  const d = new Date(value);
-  return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-}
-
-router.get('/reservations/:id/calendar.ics', requireLogin, async (req, res, next) => {
-  try {
-    // Calendar export is a student feature; managers use the dashboard and slip instead.
-    if (isManager(req.session.user)) {
-      return res.status(403).render('error', {
-        title: 'Forbidden', message: 'Calendar export is only available to students.'
-      });
-    }
-    const id = Number.parseInt(req.params.id, 10);
-    const row = Number.isInteger(id) ? await R.findFull(id) : null;
-    if (!row || !canSee(req.session.user, row)) {
-      return res.status(404).render('error', { title: 'Not found', message: 'Reservation not found.' });
-    }
-    const end = row.due_date ? new Date(row.due_date) : new Date(new Date(row.start_date).getTime() + 86400000);
-    const ics = [
-      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CSPC//Equipment Borrowing//EN',
-      'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
-      `UID:${ref(row.id)}@cspc-equipment`,
-      `DTSTAMP:${icsDate(new Date())}`,
-      `DTSTART:${icsDate(row.start_date)}`,
-      `DTEND:${icsDate(end)}`,
-      `SUMMARY:${row.asset_name} (${row.asset_tag}) - ${row.status.replace('_', ' ')}`,
-      `DESCRIPTION:Reservation ${ref(row.id)} for ${row.full_name}. Quantity ${row.qty}.`,
-      'END:VEVENT', 'END:VCALENDAR', ''
-    ].join('\r\n');
-    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${ref(row.id)}.ics"`);
-    res.send(ics);
-  } catch (e) { next(e); }
-});
-
 // Every button on the table is one entry here. "from" = statuses it may start from.
 const ACTIONS = {
   approve:  { to: 'approved',    from: ['in_approval'],             managerOnly: true,  msg: 'Reservation approved.' },

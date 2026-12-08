@@ -30,7 +30,7 @@ document.querySelectorAll('form[data-confirm]').forEach((form) =>
   form.addEventListener('submit', (e) => { if (!confirm(form.dataset.confirm)) e.preventDefault(); }));
 
 
-// 3. Kebab (⋮) menus: open one, close the others
+// 3. Kebab (Ã¢â€¹Â®) menus: open one, close the others
 const closeMenus = () => document.querySelectorAll('.menu-list').forEach((m) => {
   m.hidden = true;
   const b = m.parentElement.querySelector('.kebab');
@@ -55,14 +55,7 @@ document.querySelectorAll('[data-fullscreen]').forEach((btn) =>
     else document.documentElement.requestFullscreen();
   }));
 
-// 5. Booking form: "Indefinite return" disables the return time
-const indefinite = document.getElementById('indefinite');
-const due = document.getElementById('due');
-if (indefinite && due) {
-  const sync = () => { due.disabled = indefinite.checked; };
-  indefinite.addEventListener('change', sync);
-  sync();
-}
+
 
 // 6. Calendar: click (or press Enter on) a day to fill the form with that date
 const startInput = document.getElementById('start');
@@ -160,7 +153,7 @@ document.querySelectorAll('form[method="post"]').forEach((form) => {
       btn.disabled = true;
       btn.classList.add('is-busy');
       if (!btn.dataset.originalText) btn.dataset.originalText = btn.textContent;
-      btn.textContent = btn.dataset.busyText || 'Working…';
+      btn.textContent = btn.dataset.busyText || 'WorkingÃ¢â‚¬Â¦';
     }
   });
 });
@@ -189,7 +182,7 @@ if (availBox && assetSelect && startInput) {
       } catch (e) { availBox.textContent = ''; }
     }, 250);
   };
-  [assetSelect, startInput, document.getElementById('due'), document.getElementById('indefinite')]
+  [assetSelect, startInput, document.getElementById('due')]
     .filter(Boolean).forEach((el) => el.addEventListener('change', check));
   check();
 }

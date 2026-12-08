@@ -24,7 +24,7 @@
             <td><%= fmtDateTime(a.created_at) %></td>
             <td><%= a.actor_name || 'System' %></td>
             <td><%= a.actor_role ? actorRoleLabel(a.actor_role, a.actor_college) : '—' %></td>
-            <td><span class="pill pill-approved"><%= a.action.replace(/_/g, ' ') %></span></td>
+            <td><span class="pill action-pill <%= actionClass(a.action) %>"><%= a.action.replace(/_/g, ' ') %></span></td>
             <td><%= a.entity || '—' %><%= a.entity_id ? ' #' + a.entity_id : '' %></td>
             <td class="notes-cell"><%= a.detail || '—' %></td>
           </tr>

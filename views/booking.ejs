@@ -143,39 +143,6 @@
           </div>
         </div>
 
-        <div class="booking-field">
-          <label for="repeat_weeks">Repeat weekly</label>
-          <select id="repeat_weeks" name="repeat_weeks">
-            <% for (let n = 1; n <= 12; n += 1) { %>
-              <option value="<%= n %>" <%= Number(oldForm.repeat_weeks || 1) === n ? 'selected' : '' %>>
-                <%= n === 1 ? 'One request only' : n + ' weekly requests' %>
-              </option>
-            <% } %>
-          </select>
-          <p class="muted small">Useful for a weekly class or laboratory. Each week is checked separately.</p>
-        </div>
-
-        <div class="modern-checkbox-group">
-          <label class="check">
-            <input type="checkbox" name="indefinite" id="indefinite" <%= oldForm.indefinite ? 'checked' : '' %>>
-            <span>Indefinite return</span>
-          </label>
-        </div>
-
-        <div class="booking-field">
-          <label for="notes">Additional Notes</label>
-          <textarea id="notes" name="notes" rows="3"
-                    maxlength="255"
-                    placeholder="Enter your purpose or additional details…"><%= oldForm.notes || '' %></textarea>
-        </div>
-
-        <div class="modern-checkbox-group">
-          <label class="check">
-            <input type="checkbox" name="auto_checkout" <%= oldForm.auto_checkout ? 'checked' : '' %>>
-            <span>Auto check in/out</span>
-          </label>
-        </div>
-
         <button class="btn btn-primary modern-submit-booking">
           Submit Booking Request
         </button>

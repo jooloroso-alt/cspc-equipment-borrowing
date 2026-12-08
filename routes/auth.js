@@ -314,8 +314,12 @@ router.post('/account/password', requireLogin, async (req, res, next) => {
 
 // ----- LOGOUT (POST + CSRF token, so another site cannot log you out) -----
 router.post('/logout', (req, res) => {
+  const actor = req.session.user || null;
   req.session.destroy(() => {
     res.clearCookie('sid');
+    if (actor) {
+      activity.log({ actor, action: 'logout', entity: 'user', entityId: actor.id, detail: 'Signed out' });
+    }
     res.redirect('/login');
   });
 });

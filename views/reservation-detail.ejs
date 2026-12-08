@@ -12,9 +12,6 @@
     </div>
     <div class="reservation-heading-actions">
       <a href="/reservations/<%= r.id %>/slip" class="btn btn-outline" target="_blank" rel="noopener">Print slip</a>
-      <% if (!isManager(user)) { %>
-        <a href="/reservations/<%= r.id %>/calendar.ics" class="btn btn-outline">Add to calendar</a>
-      <% } %>
       <a href="/reservations" class="btn btn-secondary">Back</a>
     </div>
   </div>
@@ -39,7 +36,6 @@
         <div><dt>Email</dt><dd><%= r.email %></dd></div>
         <div><dt>Start</dt><dd><%= fmtDateTime(r.start_date) %></dd></div>
         <div><dt>Due</dt><dd class="<%= r.is_overdue ? 'overdue' : '' %>"><%= fmtDateTime(r.due_date) %></dd></div>
-        <div><dt>Auto check in/out</dt><dd><%= r.auto_checkout ? 'Yes' : 'No' %></dd></div>
         <div><dt>Checked out</dt><dd><%= r.checked_out_at ? fmtDateTime(r.checked_out_at) : '—' %></dd></div>
         <div><dt>Returned</dt><dd><%= r.returned_at ? fmtDateTime(r.returned_at) : '—' %></dd></div>
         <div><dt>Waiting students</dt><dd><%= r.waiting_count %></dd></div>
